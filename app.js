@@ -15,6 +15,7 @@ const state = {
   tokenOffsets: [], // 各トークンの全文中の開始文字位置
   pages: [],        // 各ページに含まれるトークンインデックスの範囲 { startIdx, endIdx }
   currentPage: 1,
+  activeWordEl: null,
 };
 
 function buildTokenOffsets(fullText, tokens) {
@@ -41,10 +42,9 @@ function buildPages(fullText, tokens, tokenOffsets, charsPerPage = CHARS_PER_PAG
     const isLast = i === tokens.length - 1;
 
     if (endChar - pageStartChar >= charsPerPage || isLast) {
-      // 改行や句読点の切れ目で区切れるなら少し調整
       let endIdx = i + 1;
       if (!isLast) {
-        for (let look = i; look > startIdx && i - look < 25; look--) {
+        for (let look = i; look > startIdx && i - look < 30; look--) {
           if (tokens[look].includes("\n") || [".", "!", "?"].includes(tokens[look])) {
             endIdx = look + 1;
             break;
@@ -61,62 +61,38 @@ function buildPages(fullText, tokens, tokenOffsets, charsPerPage = CHARS_PER_PAG
   return pages.length > 0 ? pages : [{ startIdx: 0, endIdx: tokens.length }];
 }
 
-function ensurePopupElement() {
-  let popup = document.getElementById("glossPopup");
-  if (popup) return popup;
+function classifyHeading(text) {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > 60) return null;
 
-  popup = document.createElement("div");
-  popup.id = "glossPopup";
-  popup.className = "gloss-popup";
-  popup.hidden = true;
-  popup.style.cssText = [
-    "position: fixed",
-    "left: 50%",
-    "bottom: 20px",
-    "transform: translateX(-50%)",
-    "max-width: min(92vw, 520px)",
-    "padding: 12px 16px",
-    "border-radius: 10px",
-    "background: rgba(24, 24, 27, 0.96)",
-    "color: #fff",
-    "box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25)",
-    "z-index: 1000",
-    "font-size: 14px",
-    "line-height: 1.5",
-  ].join(";");
-
-  popup.addEventListener("click", () => {
-    popup.hidden = true;
-  });
-
-  document.body.appendChild(popup);
-  return popup;
-}
-
-function showGlossPopup(word, gloss, source = "") {
-  const popup = ensurePopupElement();
-  popup.textContent = "";
-
-  const wordEl = document.createElement("strong");
-  wordEl.textContent = word;
-
-  const sepEl = document.createTextNode(" : ");
-
-  const glossEl = document.createElement("span");
-  glossEl.textContent = gloss || "訳語を取得できませんでした";
-
-  popup.appendChild(wordEl);
-  popup.appendChild(sepEl);
-  popup.appendChild(glossEl);
-
-  if (source) {
-    const metaEl = document.createElement("small");
-    metaEl.style.cssText = "display: block; margin-top: 4px; opacity: 0.7; font-size: 11px;";
-    metaEl.textContent = `source: ${source}`;
-    popup.appendChild(metaEl);
+  if (/^STAVE\s+[A-Z0-9IVX]+\.?$/i.test(trimmed)) {
+    return "stave";
   }
 
-  popup.hidden = false;
+  const letters = trimmed.replace(/[^A-Za-z]/g, "");
+  if (letters.length >= 3 && letters === letters.toUpperCase()) {
+    return "section";
+  }
+
+  return null;
+}
+
+function clearActiveGloss() {
+  if (state.activeWordEl) {
+    const existingGloss = state.activeWordEl.querySelector(".gloss");
+    if (existingGloss) existingGloss.remove();
+    state.activeWordEl = null;
+  }
+}
+
+function setWordGloss(wordEl, glossText) {
+  let glossEl = wordEl.querySelector(".gloss");
+  if (!glossEl) {
+    glossEl = document.createElement("span");
+    glossEl.className = "gloss";
+    wordEl.appendChild(glossEl);
+  }
+  glossEl.textContent = glossText;
 }
 
 function getContextAroundToken(tokenIndex) {
@@ -126,47 +102,130 @@ function getContextAroundToken(tokenIndex) {
   return state.fullText.slice(start, end);
 }
 
-async function handleWordClick(word, tokenIndex) {
-  showGlossPopup(word, "読み込み中...");
+async function handleWordClick(word, tokenIndex, wordEl) {
+  // すでにこの単語に訳が表示されている場合はトグルで閉じる
+  if (state.activeWordEl === wordEl && wordEl.querySelector(".gloss")) {
+    clearActiveGloss();
+    return;
+  }
+
+  clearActiveGloss();
+  state.activeWordEl = wordEl;
+  setWordGloss(wordEl, "…");
+
   const context = getContextAroundToken(tokenIndex);
 
   try {
-    const { gloss, source } = await translator.translateToken({
+    const { gloss } = await translator.translateToken({
       word,
       context,
       tokenIndex,
     });
-    showGlossPopup(word, gloss, source);
+    if (state.activeWordEl !== wordEl) return;
+    setWordGloss(wordEl, gloss || "訳語なし");
   } catch (err) {
     console.error(err);
-    showGlossPopup(word, "");
+    if (state.activeWordEl !== wordEl) return;
+    setWordGloss(wordEl, "取得失敗");
   }
 }
 
+function createTokenNode(tok, idx) {
+  if (WORD_RE.test(tok)) {
+    const span = document.createElement("span");
+    span.className = "word";
+    span.textContent = tok;
+    span.dataset.tokenIndex = String(idx);
+    span.addEventListener("click", (e) => {
+      e.stopPropagation();
+      handleWordClick(tok, idx, span);
+    });
+    return span;
+  }
+  return document.createTextNode(tok);
+}
+
+function appendTokensIntoBlock(blockEl, startIdx, endIdx) {
+  const fragment = document.createDocumentFragment();
+  for (let idx = startIdx; idx < endIdx; idx++) {
+    fragment.appendChild(createTokenNode(state.tokens[idx], idx));
+  }
+  blockEl.appendChild(fragment);
+}
+
 function renderPage(container, pageNumber) {
+  clearActiveGloss();
+
   const clamped = Math.min(Math.max(1, pageNumber), state.pages.length);
   state.currentPage = clamped;
 
   const { startIdx, endIdx } = state.pages[clamped - 1];
   container.textContent = "";
 
-  const fragment = document.createDocumentFragment();
-  for (let idx = startIdx; idx < endIdx; idx++) {
-    const tok = state.tokens[idx];
-    if (WORD_RE.test(tok)) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "word-token";
-      btn.textContent = tok;
-      btn.dataset.tokenIndex = String(idx);
-      btn.addEventListener("click", () => handleWordClick(tok, idx));
-      fragment.appendChild(btn);
-    } else {
-      fragment.appendChild(document.createTextNode(tok));
+  // ページ内のトークンを段落・見出し単位に分割して描画
+  let segStart = startIdx;
+  let currentPara = null;
+
+  const flushParagraph = () => {
+    if (currentPara) {
+      container.appendChild(currentPara);
+      currentPara = null;
+    }
+  };
+
+  for (let i = startIdx; i < endIdx; i++) {
+    const tok = state.tokens[i];
+    const isParagraphBreak = /\n\s*\n/.test(tok);
+
+    if (isParagraphBreak) {
+      if (segStart < i) {
+        const segText = state.tokens.slice(segStart, i).join("");
+        const headingType = classifyHeading(segText);
+
+        if (headingType === "stave") {
+          flushParagraph();
+          const h2 = document.createElement("h2");
+          h2.className = "stave-heading";
+          appendTokensIntoBlock(h2, segStart, i);
+          container.appendChild(h2);
+        } else if (headingType === "section") {
+          flushParagraph();
+          const h3 = document.createElement("h3");
+          h3.className = "section-heading";
+          appendTokensIntoBlock(h3, segStart, i);
+          container.appendChild(h3);
+        } else if (segText.trim().length > 0) {
+          if (!currentPara) currentPara = document.createElement("p");
+          appendTokensIntoBlock(currentPara, segStart, i);
+        }
+      }
+      flushParagraph();
+      segStart = i + 1;
     }
   }
 
-  container.appendChild(fragment);
+  if (segStart < endIdx) {
+    const segText = state.tokens.slice(segStart, endIdx).join("");
+    const headingType = classifyHeading(segText);
+    if (headingType === "stave") {
+      flushParagraph();
+      const h2 = document.createElement("h2");
+      h2.className = "stave-heading";
+      appendTokensIntoBlock(h2, segStart, endIdx);
+      container.appendChild(h2);
+    } else if (headingType === "section") {
+      flushParagraph();
+      const h3 = document.createElement("h3");
+      h3.className = "section-heading";
+      appendTokensIntoBlock(h3, segStart, endIdx);
+      container.appendChild(h3);
+    } else if (segText.trim().length > 0) {
+      if (!currentPara) currentPara = document.createElement("p");
+      appendTokensIntoBlock(currentPara, segStart, endIdx);
+    }
+  }
+
+  flushParagraph();
   updatePaginationUI();
 }
 
@@ -194,14 +253,14 @@ function bindPaginationEvents(container) {
   prevBtn?.addEventListener("click", () => {
     if (state.currentPage > 1) {
       renderPage(container, state.currentPage - 1);
-      container.scrollTop = 0;
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
   });
 
   nextBtn?.addEventListener("click", () => {
     if (state.currentPage < state.pages.length) {
       renderPage(container, state.currentPage + 1);
-      container.scrollTop = 0;
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
   });
 
@@ -209,10 +268,14 @@ function bindPaginationEvents(container) {
     const target = Number.parseInt(pageInput.value, 10);
     if (!Number.isNaN(target)) {
       renderPage(container, target);
-      container.scrollTop = 0;
+      window.scrollTo({ top: 0, behavior: "instant" });
     } else {
       pageInput.value = String(state.currentPage);
     }
+  });
+
+  document.addEventListener("click", () => {
+    clearActiveGloss();
   });
 }
 

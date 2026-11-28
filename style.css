@@ -140,3 +140,18 @@ span.word .gloss {
   background-color: rgba(59, 130, 246, 0.16);
   outline: none;
 }
+.stave-heading {
+  margin: 0.4em 0 0.2em;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+}
+
+.section-heading {
+  margin: 0 0 1.4em;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.8;
+  letter-spacing: 0.06em;
+}
