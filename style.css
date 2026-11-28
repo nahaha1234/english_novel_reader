@@ -118,3 +118,25 @@ span.word .gloss {
   color: var(--gloss-text);
   border-top: 1px solid var(--border);
 }
+.word-token {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  display: inline;
+  text-align: left;
+  border-radius: 3px;
+}
+
+.word-token:hover,
+.word-token:focus-visible {
+  background-color: rgba(59, 130, 246, 0.16);
+  outline: none;
+}
