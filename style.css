@@ -155,3 +155,28 @@ span.word .gloss {
   line-height: 1.8;
   letter-spacing: 0.06em;
 }
+@media (max-width: 600px) {
+  .reader {
+    padding: 28px 16px 64px;
+    font-size: 1.02rem;
+    /* 訳語（.gloss）が上下の行と重ならない最低限の行間に調整 */
+    line-height: 2.35;
+  }
+
+  .reader p {
+    margin: 0 0 1.4em;
+  }
+
+  .stave-heading {
+    font-size: 1.15rem;
+  }
+
+  .section-heading {
+    font-size: 0.95rem;
+  }
+
+  span.word .gloss {
+    font-size: 0.58em;
+    margin-bottom: 1px;
+  }
+}
