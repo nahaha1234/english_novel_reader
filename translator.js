@@ -1,7 +1,6 @@
 class GlossTranslator {
-  constructor({ glossJsonUrl = "./data/christmas_carol_ja.json", apiEndpoint = "/api/translate" } = {}) {
+  constructor({ glossJsonUrl = "./data/christmas_carol_ja.json" } = {}) {
     this.glossJsonUrl = glossJsonUrl;
-    this.apiEndpoint = apiEndpoint;
     this.tokens = null;
     this.glosses = null;
     this.runtimeCache = new Map();
@@ -28,7 +27,7 @@ class GlossTranslator {
     }
   }
 
-  async translateToken({ word, context, tokenIndex, accessKey = "" }) {
+  async translateToken({ word, context, tokenIndex }) {
     // 1. 事前生成 JSON からインデックス一致で即取得
     if (
       typeof tokenIndex === "number" &&
@@ -48,28 +47,8 @@ class GlossTranslator {
       return { gloss: this.runtimeCache.get(cacheKey), source: "memory-cache" };
     }
 
-    // 3. 未生成部分やフォールバックのみサーバー API を呼ぶ
-    const headers = { "Content-Type": "application/json" };
-    if (accessKey) {
-      headers["X-Access-Key"] = accessKey;
-    }
-
-    const res = await fetch(this.apiEndpoint, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ word, context }),
-    });
-
-    if (!res.ok) {
-      throw new Error(`Translate API failed: ${res.status}`);
-    }
-
-    const data = await res.json();
-    const gloss = (data.gloss || "").trim();
-    if (gloss) {
-      this.runtimeCache.set(cacheKey, gloss);
-    }
-    return { gloss, source: "api" };
+    // API は呼ばず、未登録の場合は空文字を返す
+    return { gloss: "", source: "none" };
   }
 }
 

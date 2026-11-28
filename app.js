@@ -1,6 +1,5 @@
 const translator = new GlossTranslator({
   glossJsonUrl: "./data/christmas_carol_ja.json",
-  apiEndpoint: "/api/translate",
 });
 
 // Python 側と同じトークン分割ルール
@@ -111,10 +110,10 @@ async function handleWordClick(word, tokenIndex, wordEl) {
       context,
       tokenIndex,
     });
-    setWordGloss(wordEl, gloss || "訳語なし");
+    setWordGloss(wordEl, gloss || "—");
   } catch (err) {
     console.error(err);
-    setWordGloss(wordEl, "取得失敗");
+    setWordGloss(wordEl, "—");
   }
 }
 
