@@ -15,7 +15,6 @@ const state = {
   tokenOffsets: [], // 各トークンの全文中の開始文字位置
   pages: [],        // 各ページに含まれるトークンインデックスの範囲 { startIdx, endIdx }
   currentPage: 1,
-  activeWordEl: null,
 };
 
 function buildTokenOffsets(fullText, tokens) {
@@ -77,14 +76,6 @@ function classifyHeading(text) {
   return null;
 }
 
-function clearActiveGloss() {
-  if (state.activeWordEl) {
-    const existingGloss = state.activeWordEl.querySelector(".gloss");
-    if (existingGloss) existingGloss.remove();
-    state.activeWordEl = null;
-  }
-}
-
 function setWordGloss(wordEl, glossText) {
   let glossEl = wordEl.querySelector(".gloss");
   if (!glossEl) {
@@ -103,16 +94,15 @@ function getContextAroundToken(tokenIndex) {
 }
 
 async function handleWordClick(word, tokenIndex, wordEl) {
-  // すでにこの単語に訳が表示されている場合はトグルで閉じる
-  if (state.activeWordEl === wordEl && wordEl.querySelector(".gloss")) {
-    clearActiveGloss();
+  const existingGloss = wordEl.querySelector(".gloss");
+
+  // すでにこの単語に訳が表示されている場合だけ消す
+  if (existingGloss) {
+    existingGloss.remove();
     return;
   }
 
-  clearActiveGloss();
-  state.activeWordEl = wordEl;
   setWordGloss(wordEl, "…");
-
   const context = getContextAroundToken(tokenIndex);
 
   try {
@@ -121,11 +111,9 @@ async function handleWordClick(word, tokenIndex, wordEl) {
       context,
       tokenIndex,
     });
-    if (state.activeWordEl !== wordEl) return;
     setWordGloss(wordEl, gloss || "訳語なし");
   } catch (err) {
     console.error(err);
-    if (state.activeWordEl !== wordEl) return;
     setWordGloss(wordEl, "取得失敗");
   }
 }
@@ -154,8 +142,6 @@ function appendTokensIntoBlock(blockEl, startIdx, endIdx) {
 }
 
 function renderPage(container, pageNumber) {
-  clearActiveGloss();
-
   const clamped = Math.min(Math.max(1, pageNumber), state.pages.length);
   state.currentPage = clamped;
 
@@ -272,10 +258,6 @@ function bindPaginationEvents(container) {
     } else {
       pageInput.value = String(state.currentPage);
     }
-  });
-
-  document.addEventListener("click", () => {
-    clearActiveGloss();
   });
 }
 
