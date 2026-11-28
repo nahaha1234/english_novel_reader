@@ -123,6 +123,7 @@ class ReaderHandler(SimpleHTTPRequestHandler):
             gloss = translate_word_in_context(word, sentence)
             self._send_json(200, {"gloss": gloss})
         except (HTTPError, URLError, TimeoutError, RuntimeError, json.JSONDecodeError) as exc:
+            print(f"[translate error] {type(exc).__name__}: {exc}", flush=True)
             self._send_json(502, {"error": str(exc)})
 
     def _send_json(self, status_code: int, payload: dict):
