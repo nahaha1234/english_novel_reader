@@ -1,100 +1,70 @@
-const Translator = (() => {
-  const CACHE_KEY = "english_reader_gloss_cache_v1";
-  const ACCESS_STORAGE_KEY = "english_reader_access_key_v1";
-  let cache = {};
+export class GlossTranslator {
+  constructor({ glossJsonUrl = "/data/christmas_carol_ja.json", apiEndpoint = "/api/translate" } = {}) {
+    this.glossJsonUrl = glossJsonUrl;
+    this.apiEndpoint = apiEndpoint;
+    this.tokens = null;
+    this.glosses = null;
+    this.runtimeCache = new Map();
+  }
 
-  function loadCache() {
+  async loadPrebuiltGlosses() {
+    if (this.glosses) return true;
     try {
-      const raw = localStorage.getItem(CACHE_KEY);
-      cache = raw ? JSON.parse(raw) : {};
+      const res = await fetch(this.glossJsonUrl, { cache: "force-cache" });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (Array.isArray(data.tokens) && Array.isArray(data.glosses) && data.tokens.length === data.glosses.length) {
+        this.tokens = data.tokens;
+        this.glosses = data.glosses;
+        return true;
+      }
+      return false;
     } catch {
-      cache = {};
+      return false;
     }
   }
 
-  function saveCache() {
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
-    } catch {
-      // 容量超過時は無視
+  async translateToken({ word, context, tokenIndex, accessKey = "" }) {
+    // 1. 事前生成 JSON からインデックス一致で即取得（0ms 目安）
+    if (
+      typeof tokenIndex === "number" &&
+      Array.isArray(this.glosses) &&
+      tokenIndex >= 0 &&
+      tokenIndex < this.glosses.length
+    ) {
+      const prebuilt = this.glosses[tokenIndex];
+      if (typeof prebuilt === "string" && prebuilt.length > 0) {
+        return { gloss: prebuilt, source: "prebuilt-json" };
+      }
     }
-  }
 
-  function makeKey(word, sentence) {
-    return `${word.toLowerCase()}|||${sentence.trim()}`;
-  }
-
-  function getAccessKey() {
-    try {
-      return localStorage.getItem(ACCESS_STORAGE_KEY) || "";
-    } catch {
-      return "";
+    // 2. 実行中キャッシュを確認
+    const cacheKey = `${tokenIndex ?? ""}::${word}::${context ?? ""}`;
+    if (this.runtimeCache.has(cacheKey)) {
+      return { gloss: this.runtimeCache.get(cacheKey), source: "memory-cache" };
     }
-  }
 
-  function setAccessKey(key) {
-    try {
-      localStorage.setItem(ACCESS_STORAGE_KEY, key);
-    } catch {
-      // ignore
-    }
-  }
-
-  async function init() {
-    loadCache();
-  }
-
-  async function requestTranslation(word, sentence, accessKey) {
+    // 3. JSON に無い語や未生成部分だけサーバー API にフォールバック
     const headers = { "Content-Type": "application/json" };
     if (accessKey) {
       headers["X-Access-Key"] = accessKey;
     }
 
-    return fetch("/api/translate", {
+    const res = await fetch(this.apiEndpoint, {
       method: "POST",
       headers,
-      body: JSON.stringify({ word, sentence }),
+      body: JSON.stringify({ word, context }),
     });
-  }
-
-  async function translateInContext(word, sentence) {
-    const cleanWord = (word || "").trim();
-    if (!cleanWord) return "";
-
-    const key = makeKey(cleanWord, sentence || "");
-    if (Object.prototype.hasOwnProperty.call(cache, key) && cache[key]) {
-      return cache[key];
-    }
-
-    let accessKey = getAccessKey();
-    let res = await requestTranslation(cleanWord, sentence || "", accessKey);
-
-    if (res.status === 401) {
-      const input = window.prompt("アクセス用の合言葉（ACCESS_KEY）を入力してください:");
-      if (!input) {
-        throw new Error("認証がキャンセルされました");
-      }
-      accessKey = input.trim();
-      setAccessKey(accessKey);
-      res = await requestTranslation(cleanWord, sentence || "", accessKey);
-    }
 
     if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Translate API error (${res.status}): ${errText}`);
+      throw new Error(`Translate API failed: ${res.status}`);
     }
 
     const data = await res.json();
     const gloss = (data.gloss || "").trim();
     if (gloss) {
-      cache[key] = gloss;
-      saveCache();
+      this.runtimeCache.set(cacheKey, gloss);
     }
-    return gloss;
+    return { gloss, source: "api" };
   }
-
-  return {
-    init,
-    translateInContext,
-  };
-})();
+}
