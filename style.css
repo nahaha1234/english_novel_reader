@@ -180,3 +180,12 @@ span.word .gloss {
     margin-bottom: 1px;
   }
 }
+.reader p {
+  margin: 0 0 1.2em; /* 元は 1.8em */
+}
+
+@media (max-width: 600px) {
+  .reader p {
+    margin: 0 0 0.95em; /* 元は 1.4em */
+  }
+}
