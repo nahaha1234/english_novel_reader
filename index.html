@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>A Christmas Carol — English Novel Reader</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top-bar">
+    <div class="book-title">A Christmas Carol — Charles Dickens</div>
+    <nav class="page-nav" aria-label="Page navigation">
+      <button id="prevPageBtn" type="button">前のページ</button>
+      <label class="page-input-wrap">
+        <input id="pageInput" type="number" min="1" value="1" aria-label="ページ番号" />
+        <span>/ <span id="totalPages">1</span></span>
+      </label>
+      <button id="nextPageBtn" type="button">次のページ</button>
+    </nav>
+  </header>
+
+  <main id="reader" class="reader" aria-live="polite"></main>
+
+  <footer class="source-note">
+    Source: Project Gutenberg EBook #46 (<em>A Christmas Carol</em> by Charles Dickens). Public domain.
+  </footer>
+
+  <script src="translator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

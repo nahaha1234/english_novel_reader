@@ -1,0 +1,120 @@
+:root {
+  --bg: #faf8f3;
+  --text: #1e1e1c;
+  --gloss-text: #4a4843;
+  --border: #e5e0d5;
+  --font-serif: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, "Times New Roman", serif;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-serif);
+}
+
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) 20px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.book-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.page-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-nav button {
+  font-family: var(--font-serif);
+  font-size: 0.9rem;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.page-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.page-input-wrap input {
+  width: 4.2em;
+  padding: 4px 6px;
+  font-size: 16px; /* iPhone Safariでの自動ズーム防止 */
+  font-family: inherit;
+  text-align: right;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.reader {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 48px 24px 80px;
+  font-size: 1.2rem;
+  /* 上下の行の間に訳が収まるよう、行間を広めに確保 */
+  line-height: 2.9;
+}
+
+.reader p {
+  margin: 0 0 1.8em;
+}
+
+/* 英文そのものの位置・レイアウトを変えない単語要素 */
+span.word {
+  position: relative;
+  display: inline;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* 行と行の上下の間に表示される日本語訳（枠・背景・下線なし） */
+span.word .gloss {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  margin-bottom: 2px;
+  white-space: nowrap;
+  font-family: var(--font-serif);
+  font-size: 0.56em;
+  line-height: 1.2;
+  color: var(--gloss-text);
+  pointer-events: none;
+  user-select: none;
+}
+
+.source-note {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 24px calc(32px + env(safe-area-inset-bottom));
+  font-size: 0.8rem;
+  color: var(--gloss-text);
+  border-top: 1px solid var(--border);
+}
