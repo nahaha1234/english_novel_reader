@@ -1,5 +1,3 @@
-import { GlossTranslator } from "./translator.js";
-
 const translator = new GlossTranslator({
   glossJsonUrl: "./data/christmas_carol_ja.json",
   apiEndpoint: "/api/translate",

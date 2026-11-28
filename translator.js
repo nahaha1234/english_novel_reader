@@ -1,5 +1,5 @@
-export class GlossTranslator {
-  constructor({ glossJsonUrl = "/data/christmas_carol_ja.json", apiEndpoint = "/api/translate" } = {}) {
+class GlossTranslator {
+  constructor({ glossJsonUrl = "./data/christmas_carol_ja.json", apiEndpoint = "/api/translate" } = {}) {
     this.glossJsonUrl = glossJsonUrl;
     this.apiEndpoint = apiEndpoint;
     this.tokens = null;
@@ -13,7 +13,11 @@ export class GlossTranslator {
       const res = await fetch(this.glossJsonUrl, { cache: "force-cache" });
       if (!res.ok) return false;
       const data = await res.json();
-      if (Array.isArray(data.tokens) && Array.isArray(data.glosses) && data.tokens.length === data.glosses.length) {
+      if (
+        Array.isArray(data.tokens) &&
+        Array.isArray(data.glosses) &&
+        data.tokens.length === data.glosses.length
+      ) {
         this.tokens = data.tokens;
         this.glosses = data.glosses;
         return true;
@@ -25,7 +29,7 @@ export class GlossTranslator {
   }
 
   async translateToken({ word, context, tokenIndex, accessKey = "" }) {
-    // 1. 事前生成 JSON からインデックス一致で即取得（0ms 目安）
+    // 1. 事前生成 JSON からインデックス一致で即取得
     if (
       typeof tokenIndex === "number" &&
       Array.isArray(this.glosses) &&
@@ -44,7 +48,7 @@ export class GlossTranslator {
       return { gloss: this.runtimeCache.get(cacheKey), source: "memory-cache" };
     }
 
-    // 3. JSON に無い語や未生成部分だけサーバー API にフォールバック
+    // 3. 未生成部分やフォールバックのみサーバー API を呼ぶ
     const headers = { "Content-Type": "application/json" };
     if (accessKey) {
       headers["X-Access-Key"] = accessKey;
@@ -68,3 +72,5 @@ export class GlossTranslator {
     return { gloss, source: "api" };
   }
 }
+
+window.GlossTranslator = GlossTranslator;
