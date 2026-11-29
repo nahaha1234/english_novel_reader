@@ -170,7 +170,7 @@ body {
   border-radius: 12px;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 19px;
-  line-height: 2.05; /* 重なりを防ぎつつ上との間隔も詰める */
+  line-height: 2.15; /* 重なりを防ぎつつ上との間隔も詰める */
   /* line-height: 2.35; */
   /* line-height: 2.05; */
   /* line-height: 1.92; */
