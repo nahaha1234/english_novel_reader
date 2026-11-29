@@ -164,17 +164,13 @@ body {
 .reader {
   max-width: 720px;
   margin: 28px auto;
-  padding: 28px 32px;
-  background: #fbfaf7;
-  border: 1px solid #e2dfd7;
-  border-radius: 12px;
+  padding: 0 16px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 19px;
-  line-height: 2.15; /* 重なりを防ぎつつ上との間隔も詰める */
-  /* line-height: 2.35; */
-  /* line-height: 2.05; */
-  /* line-height: 1.92; */
-  /* line-height: 2.15; */
+  line-height: 1.65;
 }
 
 .reader[hidden] {
@@ -203,13 +199,11 @@ body {
 
 .body-paragraph {
   margin: 0 0 16px;
-  /* margin: 0 0 20px; */
 }
 
 .word-token {
   position: relative;
-  display: inline-block; /* inline だと absolute の bottom 基準が崩れるため変更 */
-  /* display: inline; */
+  display: inline-block;
   vertical-align: baseline;
   font: inherit;
   color: inherit;
@@ -221,20 +215,15 @@ body {
   border-radius: 3px;
 }
 
-/* 選んだ単語にもやをかけない（旧背景ハイライト設定はコメントアウトで保持） */
 .word-token:hover,
 .word-token.is-active {
   background: none;
-  /* background: rgba(47, 93, 80, 0.1); */
 }
 
 .word-gloss {
   position: absolute;
   left: 50%;
-  bottom: 100%; /* inline-block のボタン上端のすぐ上に配置 */
-  /* bottom: 1.04em; */
-  /* bottom: 0.92em; */
-  /* bottom: 0.78em; */
+  bottom: 82%;
   transform: translateX(-50%);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
@@ -244,8 +233,7 @@ body {
   color: #4b5563;
   white-space: nowrap;
   pointer-events: none;
-  margin-bottom: 1px;
-  /* margin-bottom: 0; */
+  margin-bottom: 0;
 }
 
 .source-note {
@@ -255,24 +243,3 @@ body {
   font-size: 12px;
   color: #777;
 }
-
-/* 旧ポップアップスタイル（コメントアウトで保持）
-.gloss-popup {
-  position: absolute;
-  z-index: 50;
-  max-width: 320px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #1f2328;
-  color: #ffffff;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
-    "Noto Sans JP", sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
-}
-
-.gloss-popup[hidden] {
-  display: none;
-}
-*/
