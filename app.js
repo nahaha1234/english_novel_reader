@@ -3,7 +3,8 @@ const WORD_RE = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/;
 const TARGET_WORDS_PER_PAGE = 260;
 const CATALOG_HASH = "#catalog";
 const STORAGE_BOOK_KEY = "novel_reader_selected_book_v1";
-const CATALOG_PAGE_TITLE = "English_book_Reader";
+const STORAGE_PROGRESS_KEY = "novel_reader_progress_v1";
+const CATALOG_PAGE_TITLE = "ENglish_book_Reader";
 
 const state = {
   books: [],
@@ -199,6 +200,36 @@ function saveBookId(bookId) {
     if (bookId) {
       window.localStorage.setItem(STORAGE_BOOK_KEY, bookId);
     }
+  } catch (_) {
+    // ストレージ利用不可時は無視
+  }
+}
+
+function loadSavedProgressMap() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_PROGRESS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function getSavedPageForBook(bookId) {
+  if (!bookId) return 1;
+  const map = loadSavedProgressMap();
+  const savedPage = Number(map[bookId]);
+  return Number.isFinite(savedPage) && savedPage >= 1 ? Math.floor(savedPage) : 1;
+}
+
+function savePageForBook(bookId, pageNumber) {
+  if (!bookId) return;
+  const page = Math.max(1, Math.floor(Number(pageNumber) || 1));
+  try {
+    const map = loadSavedProgressMap();
+    map[bookId] = page;
+    window.localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(map));
   } catch (_) {
     // ストレージ利用不可時は無視
   }
@@ -542,6 +573,10 @@ function renderPage(pageNumber) {
   const clamped = Math.min(Math.max(1, Number(pageNumber) || 1), totalPages);
   state.currentPage = clamped;
 
+  if (state.activeBook && state.activeBook.id) {
+    savePageForBook(state.activeBook.id, clamped);
+  }
+
   const { startIdx, endIdx } = state.pages[clamped - 1] || {
     startIdx: 0,
     endIdx: state.tokens.length,
@@ -579,7 +614,7 @@ async function fetchBlocksIfAvailable(book) {
   }
 }
 
-async function openBook(bookId, { pushUrl = false, page = 1 } = {}) {
+async function openBook(bookId, { pushUrl = false, page = null } = {}) {
   const els = getElements();
   const book = resolveBookById(bookId) || state.books[0];
   if (!book) {
@@ -641,7 +676,9 @@ async function openBook(bookId, { pushUrl = false, page = 1 } = {}) {
   state.blocks = blocks;
   state.pages = buildPages(state.tokens, TARGET_WORDS_PER_PAGE);
 
-  renderPage(page);
+  const targetPage =
+    typeof page === "number" && page >= 1 ? page : getSavedPageForBook(book.id);
+  renderPage(targetPage);
 }
 
 async function loadCatalog() {
