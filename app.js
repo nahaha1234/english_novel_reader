@@ -18,18 +18,17 @@ const state = {
 
 function getElements() {
   return {
-    catalogView: document.getElementById("catalog-view"),
-    readerView: document.getElementById("reader-view"),
-    catalogList: document.getElementById("catalog-list"),
-    openCatalogBtn: document.getElementById("open-catalog-btn"),
-    backToReaderBtn: document.getElementById("back-to-reader-btn"),
-    bookTitleEl: document.getElementById("book-title"),
-    bookSelect: document.getElementById("book-select"),
+    homeBtn: document.getElementById("homeBtn"),
+    bookTitleEl: document.getElementById("bookTitle"),
+    bookSelect: document.getElementById("bookSelect"),
+    pageNav: document.getElementById("pageNav"),
+    prevBtn: document.getElementById("prevPageBtn"),
+    nextBtn: document.getElementById("nextPageBtn"),
+    pageInput: document.getElementById("pageInput"),
+    pageTotal: document.getElementById("totalPages"),
+    catalogEl: document.getElementById("catalog"),
     readerEl: document.getElementById("reader"),
-    prevBtn: document.getElementById("prev-page"),
-    nextBtn: document.getElementById("next-page"),
-    pageInput: document.getElementById("page-input"),
-    pageTotal: document.getElementById("page-total"),
+    sourceNoteEl: document.getElementById("sourceNote"),
   };
 }
 
@@ -92,13 +91,19 @@ function setViewMode(mode, { updateHash = true } = {}) {
   state.viewMode = nextMode;
 
   const isCatalog = nextMode === "catalog";
-  if (els.catalogView) {
-    els.catalogView.hidden = !isCatalog;
-    els.catalogView.classList.toggle("is-active", isCatalog);
+  if (els.catalogEl) {
+    els.catalogEl.hidden = !isCatalog;
+    els.catalogEl.classList.toggle("is-active", isCatalog);
   }
-  if (els.readerView) {
-    els.readerView.hidden = isCatalog;
-    els.readerView.classList.toggle("is-active", !isCatalog);
+  if (els.readerEl) {
+    els.readerEl.hidden = isCatalog;
+    els.readerEl.classList.toggle("is-active", !isCatalog);
+  }
+  if (els.pageNav) {
+    els.pageNav.hidden = isCatalog;
+  }
+  if (els.homeBtn) {
+    els.homeBtn.textContent = isCatalog ? "本文へ" : "目次";
   }
 
   if (updateHash) {
@@ -123,22 +128,32 @@ function renderBookSelector() {
   if (!els.bookSelect) return;
 
   els.bookSelect.textContent = "";
+
+  const catalogOpt = document.createElement("option");
+  catalogOpt.value = "";
+  catalogOpt.textContent = "目次（作品一覧）";
+  els.bookSelect.appendChild(catalogOpt);
+
   for (const book of state.books) {
     const opt = document.createElement("option");
     opt.value = book.id;
     opt.textContent = book.author ? `${book.title} — ${book.author}` : book.title;
-    if (state.activeBook && state.activeBook.id === book.id) {
+    if (state.viewMode === "reader" && state.activeBook && state.activeBook.id === book.id) {
       opt.selected = true;
     }
     els.bookSelect.appendChild(opt);
+  }
+
+  if (state.viewMode === "catalog") {
+    catalogOpt.selected = true;
   }
 }
 
 function renderCatalog() {
   const els = getElements();
-  if (!els.catalogList) return;
+  if (!els.catalogEl) return;
 
-  els.catalogList.textContent = "";
+  els.catalogEl.textContent = "";
 
   for (const book of state.books) {
     const card = document.createElement("article");
@@ -181,7 +196,7 @@ function renderCatalog() {
     }
     card.appendChild(actionRow);
 
-    els.catalogList.appendChild(card);
+    els.catalogEl.appendChild(card);
   }
 }
 
@@ -206,10 +221,15 @@ function buildPages(tokens, targetWordsPerPage = TARGET_WORDS_PER_PAGE) {
     }
 
     const isLastToken = i === tokens.length - 1;
-    // 段落区切り（空行）付近で切るとページ境界が自然になる
-    const isParagraphBreak = /^\r?\n\s*\r?\n/.test(tok) || (tok.includes("\n") && i + 1 < tokens.length && /^\r?\n/.test(tokens[i + 1]));
+    const isParagraphBreak =
+      /^\r?\n\s*\r?\n/.test(tok) ||
+      (tok.includes("\n") && i + 1 < tokens.length && /^\r?\n/.test(tokens[i + 1]));
 
-    if ((wordCount >= targetWordsPerPage && isParagraphBreak) || wordCount >= targetWordsPerPage + 80 || isLastToken) {
+    if (
+      (wordCount >= targetWordsPerPage && isParagraphBreak) ||
+      wordCount >= targetWordsPerPage + 80 ||
+      isLastToken
+    ) {
       pages.push({
         startIdx,
         endIdx: i + 1,
@@ -329,7 +349,10 @@ function renderPage(pageNumber) {
   const clamped = Math.min(Math.max(1, Number(pageNumber) || 1), totalPages);
   state.currentPage = clamped;
 
-  const { startIdx, endIdx } = state.pages[clamped - 1] || { startIdx: 0, endIdx: state.tokens.length };
+  const { startIdx, endIdx } = state.pages[clamped - 1] || {
+    startIdx: 0,
+    endIdx: state.tokens.length,
+  };
 
   if (Array.isArray(state.blocks) && state.blocks.length > 0) {
     renderBlocksForPage(els.readerEl, startIdx, endIdx);
@@ -381,7 +404,11 @@ async function openBook(bookId, { pushUrl = false, page = 1 } = {}) {
   if (els.bookTitleEl) {
     els.bookTitleEl.textContent = book.author ? `${book.title} — ${book.author}` : book.title;
   }
-  document.title = `${book.title} | 英語小説リーダー`;
+  if (els.sourceNoteEl) {
+    els.sourceNoteEl.textContent =
+      book.sourceNote || `${book.title}${book.author ? ` (${book.author})` : ""}`;
+  }
+  document.title = `${book.title} | English Novel Reader`;
 
   if (pushUrl) {
     setBookIdInUrl(book.id, { replace: false });
@@ -433,22 +460,28 @@ async function loadCatalog() {
 function bindEvents() {
   const els = getElements();
 
-  if (els.openCatalogBtn) {
-    els.openCatalogBtn.addEventListener("click", () => {
-      renderCatalog();
-      setViewMode("catalog", { updateHash: true });
-    });
-  }
-
-  if (els.backToReaderBtn) {
-    els.backToReaderBtn.addEventListener("click", () => {
-      setViewMode("reader", { updateHash: true });
+  if (els.homeBtn) {
+    els.homeBtn.addEventListener("click", () => {
+      if (state.viewMode === "catalog") {
+        setViewMode("reader", { updateHash: true });
+        renderBookSelector();
+      } else {
+        renderCatalog();
+        setViewMode("catalog", { updateHash: true });
+        renderBookSelector();
+      }
     });
   }
 
   if (els.bookSelect) {
     els.bookSelect.addEventListener("change", async (e) => {
       const selectedId = e.target.value;
+      if (!selectedId) {
+        renderCatalog();
+        setViewMode("catalog", { updateHash: true });
+        renderBookSelector();
+        return;
+      }
       setViewMode("reader", { updateHash: true });
       await openBook(selectedId, { pushUrl: true });
     });
@@ -481,17 +514,20 @@ function bindEvents() {
   window.addEventListener("popstate", async () => {
     const isCatalogHash = window.location.hash === CATALOG_HASH;
     const urlBookId = getBookIdFromUrl();
-    const targetBookId = urlBookId || state.activeBook?.id || loadSavedBookId() || state.books[0]?.id;
+    const targetBookId =
+      urlBookId || state.activeBook?.id || loadSavedBookId() || state.books[0]?.id;
 
     if (targetBookId && (!state.activeBook || state.activeBook.id !== targetBookId)) {
       await openBook(targetBookId, { pushUrl: false });
     }
     setViewMode(isCatalogHash ? "catalog" : "reader", { updateHash: false });
+    renderBookSelector();
   });
 
   window.addEventListener("hashchange", () => {
     const isCatalogHash = window.location.hash === CATALOG_HASH;
     setViewMode(isCatalogHash ? "catalog" : "reader", { updateHash: false });
+    renderBookSelector();
   });
 }
 
@@ -519,6 +555,7 @@ async function init() {
     const startsInCatalog = window.location.hash === CATALOG_HASH;
     setViewMode(startsInCatalog ? "catalog" : "reader", { updateHash: false });
     await openBook(initialBookId, { pushUrl: !urlBookId });
+    renderBookSelector();
   } catch (err) {
     const els = getElements();
     if (els.readerEl) {
