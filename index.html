@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>A Christmas Carol — English Novel Reader</title>
+  <title>English Novel Reader</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="top-bar">
-    <div id="bookTitle" class="book-title">A Christmas Carol — Charles Dickens</div>
+    <button id="homeBtn" type="button" class="home-btn">目次</button>
+    <div id="bookTitle" class="book-title">English Novel Reader</div>
     <label class="book-select-wrap">
       <select id="bookSelect" aria-label="作品を選択">
-        <option value="christmas_carol">A Christmas Carol — Charles Dickens</option>
-        <option value="animal_farm">Animal Farm — George Orwell</option>
+        <option value="">目次（作品一覧）</option>
       </select>
     </label>
-    <nav class="page-nav" aria-label="Page navigation">
+    <nav id="pageNav" class="page-nav" aria-label="Page navigation">
       <button id="prevPageBtn" type="button">前のページ</button>
       <label class="page-input-wrap">
         <input id="pageInput" type="number" min="1" value="1" aria-label="ページ番号" />
@@ -25,10 +25,12 @@
     </nav>
   </header>
 
-  <main id="reader" class="reader" aria-live="polite"></main>
+  <section id="catalog" class="catalog" aria-label="作品一覧"></section>
+
+  <main id="reader" class="reader" aria-live="polite" hidden></main>
 
   <footer id="sourceNote" class="source-note">
-    Source: Project Gutenberg EBook #46 (<em>A Christmas Carol</em> by Charles Dickens). Public domain.
+    Select a book from the catalog to start reading.
   </footer>
 
   <script src="translator.js"></script>
