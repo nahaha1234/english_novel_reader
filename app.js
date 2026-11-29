@@ -3,6 +3,7 @@ const WORD_RE = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/;
 const TARGET_WORDS_PER_PAGE = 260;
 const CATALOG_HASH = "#catalog";
 const STORAGE_BOOK_KEY = "novel_reader_selected_book_v1";
+const CATALOG_PAGE_TITLE = "English_book_Reader";
 
 const state = {
   books: [],
@@ -236,6 +237,20 @@ function setViewMode(mode, { updateHash = true } = {}) {
   }
   if (els.homeBtn) {
     els.homeBtn.textContent = isCatalog ? "本文へ" : "本棚";
+  }
+
+  if (isCatalog) {
+    document.title = CATALOG_PAGE_TITLE;
+    if (els.bookTitleEl) {
+      els.bookTitleEl.textContent = CATALOG_PAGE_TITLE;
+    }
+  } else if (state.activeBook) {
+    document.title = `${state.activeBook.title} | English Novel Reader`;
+    if (els.bookTitleEl) {
+      els.bookTitleEl.textContent = state.activeBook.author
+        ? `${state.activeBook.title} — ${state.activeBook.author}`
+        : state.activeBook.title;
+    }
   }
 
   /* 旧ビュー切り替え時の訳語クリア処理（コメントアウトで保持）
@@ -586,7 +601,14 @@ async function openBook(bookId, { pushUrl = false, page = 1 } = {}) {
     els.sourceNoteEl.textContent =
       book.sourceNote || `${book.title}${book.author ? ` (${book.author})` : ""}`;
   }
-  document.title = `${book.title} | English Novel Reader`;
+  if (state.viewMode === "reader") {
+    document.title = `${book.title} | English Novel Reader`;
+  } else {
+    document.title = CATALOG_PAGE_TITLE;
+    if (els.bookTitleEl) {
+      els.bookTitleEl.textContent = CATALOG_PAGE_TITLE;
+    }
+  }
 
   if (pushUrl) {
     setBookIdInUrl(book.id, { replace: false });
