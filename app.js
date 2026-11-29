@@ -27,6 +27,9 @@ const FALLBACK_BOOKS = [
   },
 ];
 
+const HEADING_PREFIX_RE =
+  /^(?:STAVE|CHAPTER|PART|BOOK|ACT|PROLOGUE|EPILOGUE|SECTION)\b/i;
+
 const state = {
   booksList: [],
   booksMap: {},
@@ -35,8 +38,8 @@ const state = {
   bookId: null,
   fullText: "",
   tokens: [],
-  tokenOffsets: [],
-  pages: [],
+  tokenOffsets: [], // 各トークンの全文中の開始文字位置
+  pages: [],        // 各ページに含まれるトークンインデックスの範囲 { startIdx, endIdx }
   currentPage: 1,
   eventsBound: false,
 };
@@ -48,7 +51,8 @@ async function loadBooksConfig() {
     const res = await fetch("./data/books.json", { cache: "no-cache" });
     if (!res.ok) throw new Error(`Failed to load books.json: ${res.status}`);
     const data = await res.json();
-    const list = Array.isArray(data.books) && data.books.length > 0 ? data.books : FALLBACK_BOOKS;
+    const list =
+      Array.isArray(data.books) && data.books.length > 0 ? data.books : FALLBACK_BOOKS;
     state.booksList = list;
     state.booksMap = Object.fromEntries(list.filter((b) => b && b.id).map((b) => [b.id, b]));
     state.defaultBookId =
@@ -237,20 +241,118 @@ function buildPages(fullText, tokens, tokenOffsets, charsPerPage = CHARS_PER_PAG
   return pages.length > 0 ? pages : [{ startIdx: 0, endIdx: tokens.length }];
 }
 
-function classifyHeading(text) {
-  const trimmed = text.trim();
-  if (!trimmed || trimmed.length > 60) return null;
+function isLikelyHeadingLine(lineText) {
+  const trimmed = lineText.trim();
+  if (!trimmed || trimmed.length > 70) return false;
+  if (/[.!?:;]$/.test(trimmed)) return false;
 
-  if (/^STAVE\s+[A-Z0-9IVX]+\.?$/i.test(trimmed)) {
-    return "stave";
+  if (HEADING_PREFIX_RE.test(trimmed)) {
+    return true;
   }
 
   const letters = trimmed.replace(/[^A-Za-z]/g, "");
   if (letters.length >= 3 && letters === letters.toUpperCase()) {
-    return "section";
+    return true;
   }
 
-  return null;
+  const words = trimmed.split(/\s+/);
+  if (
+    words.length >= 1 &&
+    words.length <= 7 &&
+    !/\b(?:was|were|had|has|have|is|are|went|came|said)\b/i.test(trimmed)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+// トークン範囲 [startIdx, endIdx) を単一改行（\r?\n）ごとの範囲 [{ start, end, text }] に分割する
+function splitRangeBySingleNewline(startIdx, endIdx) {
+  const lines = [];
+  let lineStart = startIdx;
+
+  for (let i = startIdx; i < endIdx; i++) {
+    if (/\r?\n/.test(state.tokens[i])) {
+      lines.push({
+        start: lineStart,
+        end: i,
+        text: state.tokens.slice(lineStart, i).join(""),
+      });
+      lineStart = i + 1;
+    }
+  }
+
+  if (lineStart < endIdx) {
+    lines.push({
+      start: lineStart,
+      end: endIdx,
+      text: state.tokens.slice(lineStart, endIdx).join(""),
+    });
+  }
+
+  return lines;
+}
+
+function renderSegment(container, segStart, segEnd, getCurrentPara, setCurrentPara) {
+  if (segStart >= segEnd) return;
+
+  const lines = splitRangeBySingleNewline(segStart, segEnd);
+  let idx = 0;
+  let headingCount = 0;
+
+  while (idx < lines.length) {
+    const line = lines[idx];
+    const trimmed = line.text.trim();
+
+    if (!trimmed) {
+      idx++;
+      continue;
+    }
+
+    const wordCount = trimmed.split(/\s+/).length;
+    const canBeHeading =
+      (headingCount === 0 && isLikelyHeadingLine(trimmed)) ||
+      (headingCount > 0 &&
+        headingCount < 3 &&
+        trimmed.length <= 60 &&
+        !/[.!?:;]$/.test(trimmed) &&
+        wordCount <= 7);
+
+    if (!canBeHeading) {
+      break;
+    }
+
+    const currentPara = getCurrentPara();
+    if (currentPara) {
+      container.appendChild(currentPara);
+      setCurrentPara(null);
+    }
+
+    const tag = headingCount === 0 ? "h2" : "h3";
+    const headingEl = document.createElement(tag);
+    headingEl.className = headingCount === 0 ? "chapter-heading" : "sub-heading";
+    appendTokensIntoBlock(headingEl, line.start, line.end);
+    container.appendChild(headingEl);
+
+    headingCount++;
+    idx++;
+  }
+
+  if (idx < lines.length) {
+    const restStart = lines[idx].start;
+    const restEnd = segEnd;
+    const restText = state.tokens.slice(restStart, restEnd).join("");
+
+    if (restText.trim().length > 0) {
+      let para = getCurrentPara();
+      if (!para) {
+        para = document.createElement("p");
+        setCurrentPara(para);
+      }
+      appendTokensIntoBlock(para, restStart, restEnd);
+    }
+  }
 }
 
 function setWordGloss(wordEl, glossText) {
@@ -328,67 +430,28 @@ function renderPage(pageNumber) {
 
   let segStart = startIdx;
   let currentPara = null;
-
-  const flushParagraph = () => {
-    if (currentPara) {
-      container.appendChild(currentPara);
-      currentPara = null;
-    }
+  const getCurrentPara = () => currentPara;
+  const setCurrentPara = (el) => {
+    currentPara = el;
   };
 
   for (let i = startIdx; i < endIdx; i++) {
     const tok = state.tokens[i];
-    const isParagraphBreak = /\n\s*\n/.test(tok);
-
-    if (isParagraphBreak) {
-      if (segStart < i) {
-        const segText = state.tokens.slice(segStart, i).join("");
-        const headingType = classifyHeading(segText);
-
-        if (headingType === "stave") {
-          flushParagraph();
-          const h2 = document.createElement("h2");
-          h2.className = "stave-heading";
-          appendTokensIntoBlock(h2, segStart, i);
-          container.appendChild(h2);
-        } else if (headingType === "section") {
-          flushParagraph();
-          const h3 = document.createElement("h3");
-          h3.className = "section-heading";
-          appendTokensIntoBlock(h3, segStart, i);
-          container.appendChild(h3);
-        } else if (segText.trim().length > 0) {
-          if (!currentPara) currentPara = document.createElement("p");
-          appendTokensIntoBlock(currentPara, segStart, i);
-        }
+    if (/\n\s*\n/.test(tok)) {
+      renderSegment(container, segStart, i, getCurrentPara, setCurrentPara);
+      if (currentPara) {
+        container.appendChild(currentPara);
+        currentPara = null;
       }
-      flushParagraph();
       segStart = i + 1;
     }
   }
 
-  if (segStart < endIdx) {
-    const segText = state.tokens.slice(segStart, endIdx).join("");
-    const headingType = classifyHeading(segText);
-    if (headingType === "stave") {
-      flushParagraph();
-      const h2 = document.createElement("h2");
-      h2.className = "stave-heading";
-      appendTokensIntoBlock(h2, segStart, endIdx);
-      container.appendChild(h2);
-    } else if (headingType === "section") {
-      flushParagraph();
-      const h3 = document.createElement("h3");
-      h3.className = "section-heading";
-      appendTokensIntoBlock(h3, segStart, endIdx);
-      container.appendChild(h3);
-    } else if (segText.trim().length > 0) {
-      if (!currentPara) currentPara = document.createElement("p");
-      appendTokensIntoBlock(currentPara, segStart, endIdx);
-    }
+  renderSegment(container, segStart, endIdx, getCurrentPara, setCurrentPara);
+  if (currentPara) {
+    container.appendChild(currentPara);
   }
 
-  flushParagraph();
   updatePaginationUI();
 }
 
