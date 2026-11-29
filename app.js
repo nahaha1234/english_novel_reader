@@ -50,6 +50,33 @@ function hideGlossPopup() {
   }
 }
 
+function positionPopupAboveToken(popup, btnEl) {
+  const rect = btnEl.getBoundingClientRect();
+  const margin = 8;
+  const sidePadding = 12;
+
+  popup.style.maxWidth = `${Math.min(320, window.innerWidth - sidePadding * 2)}px`;
+  popup.style.left = "0px";
+  popup.style.top = "0px";
+
+  const popupRect = popup.getBoundingClientRect();
+  const centerX = window.scrollX + rect.left + rect.width / 2;
+  let left = centerX - popupRect.width / 2;
+  left = Math.min(
+    Math.max(window.scrollX + sidePadding, left),
+    window.scrollX + window.innerWidth - popupRect.width - sidePadding
+  );
+
+  // 基本は単語の真上に出し、上端にはみ出す場合だけ下に逃がす
+  let top = window.scrollY + rect.top - popupRect.height - margin;
+  if (top < window.scrollY + sidePadding) {
+    top = window.scrollY + rect.bottom + margin;
+  }
+
+  popup.style.left = `${left}px`;
+  popup.style.top = `${top}px`;
+}
+
 function buildTokenContext(tokenIndex, radius = 6) {
   const start = Math.max(0, tokenIndex - radius);
   const end = Math.min(state.tokens.length, tokenIndex + radius + 1);
@@ -64,21 +91,10 @@ async function showGlossForToken(btnEl, word, tokenIndex) {
   if (!translator) return;
 
   const popup = ensureGlossPopup();
-  const rect = btnEl.getBoundingClientRect();
 
   popup.textContent = "読み込み中...";
   popup.hidden = false;
-
-  const popupWidth = Math.min(320, window.innerWidth - 24);
-  const left = Math.min(
-    Math.max(12, window.scrollX + rect.left),
-    window.scrollX + window.innerWidth - popupWidth - 12
-  );
-  const top = window.scrollY + rect.bottom + 6;
-
-  popup.style.maxWidth = `${popupWidth}px`;
-  popup.style.left = `${left}px`;
-  popup.style.top = `${top}px`;
+  positionPopupAboveToken(popup, btnEl);
 
   await translator.loadPrebuiltGlosses();
   const context = buildTokenContext(tokenIndex);
@@ -89,6 +105,7 @@ async function showGlossForToken(btnEl, word, tokenIndex) {
   });
 
   popup.textContent = gloss || "（訳語なし）";
+  positionPopupAboveToken(popup, btnEl);
 }
 
 function getElements() {
