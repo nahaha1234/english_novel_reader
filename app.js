@@ -21,16 +21,12 @@ const translator =
     ? new window.GlossTranslator()
     : null;
 
-let activeGlossBtn = null;
-
-function clearActiveGloss() {
-  if (activeGlossBtn) {
-    activeGlossBtn.classList.remove("is-active");
-    const glossEl = activeGlossBtn.querySelector(".word-gloss");
-    if (glossEl) {
-      glossEl.remove();
-    }
-    activeGlossBtn = null;
+function removeGlossFromToken(btnEl) {
+  if (!btnEl) return;
+  btnEl.classList.remove("is-active");
+  const glossEl = btnEl.querySelector(".word-gloss");
+  if (glossEl) {
+    glossEl.remove();
   }
 }
 
@@ -47,11 +43,12 @@ function buildTokenContext(tokenIndex, radius = 6) {
 async function toggleGlossForToken(btnEl, word, tokenIndex) {
   if (!translator) return;
 
-  const isSameBtn = activeGlossBtn === btnEl;
-  clearActiveGloss();
-  if (isSameBtn) return;
+  // すでに訳語が出ている単語を再クリックしたら消す
+  if (btnEl.classList.contains("is-active") || btnEl.querySelector(".word-gloss")) {
+    removeGlossFromToken(btnEl);
+    return;
+  }
 
-  activeGlossBtn = btnEl;
   btnEl.classList.add("is-active");
 
   const glossEl = document.createElement("span");
@@ -60,7 +57,7 @@ async function toggleGlossForToken(btnEl, word, tokenIndex) {
   btnEl.appendChild(glossEl);
 
   await translator.loadPrebuiltGlosses();
-  if (activeGlossBtn !== btnEl) return;
+  if (!btnEl.isConnected || !btnEl.classList.contains("is-active")) return;
 
   const context = buildTokenContext(tokenIndex);
   const { gloss } = await translator.translateToken({
@@ -69,7 +66,7 @@ async function toggleGlossForToken(btnEl, word, tokenIndex) {
     tokenIndex,
   });
 
-  if (activeGlossBtn !== btnEl) return;
+  if (!btnEl.isConnected || !btnEl.classList.contains("is-active")) return;
   glossEl.textContent = gloss || "—";
 }
 
@@ -161,10 +158,6 @@ function setViewMode(mode, { updateHash = true } = {}) {
   }
   if (els.homeBtn) {
     els.homeBtn.textContent = isCatalog ? "本文へ" : "本棚";
-  }
-
-  if (isCatalog) {
-    clearActiveGloss();
   }
 
   if (updateHash) {
@@ -434,8 +427,6 @@ function renderPage(pageNumber) {
   const els = getElements();
   if (!els.readerEl) return;
 
-  clearActiveGloss();
-
   const totalPages = Math.max(1, state.pages.length);
   const clamped = Math.min(Math.max(1, Number(pageNumber) || 1), totalPages);
   state.currentPage = clamped;
@@ -551,12 +542,6 @@ async function loadCatalog() {
 
 function bindEvents() {
   const els = getElements();
-
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".word-token")) {
-      clearActiveGloss();
-    }
-  });
 
   if (els.homeBtn) {
     els.homeBtn.addEventListener("click", () => {
