@@ -1,0 +1,21 @@
+{
+  "defaultBookId": "christmas_carol",
+  "books": [
+    {
+      "id": "christmas_carol",
+      "title": "A Christmas Carol",
+      "author": "Charles Dickens",
+      "textUrl": "./data/christmas_carol.txt",
+      "glossUrl": "./data/christmas_carol_ja.json",
+      "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
+    },
+    {
+      "id": "another_book",
+      "title": "Example Classic Title",
+      "author": "Author Name",
+      "textUrl": "./data/another_book.txt",
+      "glossUrl": "./data/another_book_ja.json",
+      "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
+    }
+  ]
+}

@@ -1,183 +1,132 @@
+import argparse
 import json
 import os
 import re
-import time
 from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from openai import OpenAI
 
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
-OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna").strip()
-
-# 単語・句読点・空白を保持しながら分割する正規表現
-# 必要に応じて app.js 側の分割ルールと揃えてください
+# app.js と完全一致させるトークン分割ルール
 TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*|[^\sA-Za-z0-9]+|\s+")
-WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*")
+WORD_RE = re.compile(r"^[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*$")
+
+_client: OpenAI | None = None
 
 
-def tokenize_text(text: str) -> list[str]:
-    return TOKEN_RE.findall(text)
+def get_openai_client() -> OpenAI:
+    global _client
+    if _client is None:
+        api_key = os.environ.get("OPENAI_API_KEY")
+        if not api_key:
+            raise RuntimeError("環境変数 OPENAI_API_KEY が設定されていません。")
+        _client = OpenAI(api_key=api_key)
+    return _client
 
 
-def is_translatable_word(token: str) -> bool:
-    return bool(WORD_RE.fullmatch(token))
+def get_context_around_offset(full_text: str, char_pos: int, tok_len: int) -> str:
+    start = max(0, char_pos - 120)
+    end = min(len(full_text), char_pos + tok_len + 140)
+    return full_text[start:end]
 
 
-def split_into_chunks(tokens: list[str], max_words: int = 35) -> list[tuple[int, int]]:
-    """文末記号（. ! ?）付近で区切りつつ、1チャンクの単語数を抑える"""
-    chunks: list[tuple[int, int]] = []
-    start = 0
-    word_count = 0
-
-    for i, tok in enumerate(tokens):
-        if is_translatable_word(tok):
-            word_count += 1
-        is_sentence_end = tok in {".", "!", "?"}
-        if (is_sentence_end and word_count >= 12) or word_count >= max_words:
-            chunks.append((start, i + 1))
-            start = i + 1
-            word_count = 0
-
-    if start < len(tokens):
-        chunks.append((start, len(tokens)))
-
-    return chunks
-
-
-def call_openai_glosses(tokens: list[str], context_text: str, retries: int = 3) -> list[str]:
-    if not OPENAI_API_KEY:
-        raise RuntimeError("OPENAI_API_KEY is not set")
-
-    # 翻訳対象インデックスを明示してズレを防ぐ
-    indexed_words = [
-        {"i": idx, "word": tok}
-        for idx, tok in enumerate(tokens)
-        if is_translatable_word(tok)
-    ]
-    if not indexed_words:
-        return ["" for _ in tokens]
-
+def translate_word_in_context(word: str, context: str) -> str:
+    client = get_openai_client()
     prompt = (
-        "You are a concise literary English-to-Japanese gloss generator.\n"
-        "Given the source passage and a list of indexed English words/tokens from that passage, "
-        "return a JSON object {\"glosses\": {\"<index>\": \"<short Japanese meaning>\", ...}}.\n"
-        "Rules:\n"
-        "- Provide a short Japanese meaning (1-8 chars, fitting the context) for every listed index.\n"
-        "- Keep it concise so a reader can glance at it in a popup.\n"
-        "- Do not omit any index.\n\n"
-        f"Passage:\n{context_text}\n\n"
-        f"Target tokens:\n{json.dumps(indexed_words, ensure_ascii=False)}"
+        "あなたは英文小説のルビ訳語作成アシスタントです。\n"
+        "以下の文脈における対象英単語の日本語訳を、単語の真上にルビとして表示できる短さ（1〜6文字程度の自然な日本語）で1つだけ出力してください。"
+        "説明・記号・品詞・括弧は一切不要です。\n\n"
+        f"文脈: {context}\n"
+        f"対象単語: {word}\n"
+        "訳語:"
     )
-
-    payload = {
-        "model": OPENAI_MODEL,
-        "input": prompt,
-        "text": {"format": {"type": "json_object"}},
-    }
-
-    req = Request(
-        "https://api.openai.com/v1/responses",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {OPENAI_API_KEY}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
+    res = client.chat.completions.create(
+        model="gpt-6-luna",
+        messages=[{"role": "user", "content": prompt}],
+        max_completion_tokens=200,
     )
-
-    last_err: Exception | None = None
-    for attempt in range(1, retries + 1):
-        try:
-            with urlopen(req, timeout=60) as resp:
-                raw = json.loads(resp.read().decode("utf-8"))
-
-            output_text = extract_output_text(raw)
-            parsed = json.loads(output_text)
-            gloss_map = parsed.get("glosses", {})
-
-            result = ["" for _ in tokens]
-            missing = 0
-            for item in indexed_words:
-                key = str(item["i"])
-                val = gloss_map.get(key)
-                if isinstance(val, str) and val.strip():
-                    result[item["i"]] = val.strip()
-                else:
-                    result[item["i"]] = ""
-                    missing += 1
-
-            if missing == 0 or attempt == retries:
-                return result
-
-        except (HTTPError, URLError, TimeoutError, json.JSONDecodeError, KeyError) as exc:
-            last_err = exc
-            time.sleep(1.5 * attempt)
-
-    raise RuntimeError(f"Failed to translate chunk after {retries} attempts: {last_err}")
+    return (res.choices[0].message.content or "").strip()
 
 
-def extract_output_text(resp_json: dict) -> str:
-    if isinstance(resp_json.get("output_text"), str):
-        return resp_json["output_text"]
-    for item in resp_json.get("output", []):
-        for content in item.get("content", []):
-            if content.get("type") in {"output_text", "text"} and isinstance(content.get("text"), str):
-                return content["text"]
-    raise KeyError("Could not find text in OpenAI response")
+def load_existing_glosses(output_path: Path, expected_len: int) -> list[str | None]:
+    if not output_path.exists():
+        return [None] * expected_len
+    try:
+        data = json.loads(output_path.read_text(encoding="utf-8"))
+        glosses = data.get("glosses")
+        if isinstance(glosses, list) and len(glosses) == expected_len:
+            return [g if isinstance(g, str) and len(g) > 0 else None for g in glosses]
+    except Exception:
+        pass
+    return [None] * expected_len
 
 
-def build_gloss_json(input_path: Path, output_path: Path, sleep_sec: float = 0.2) -> None:
-    text = input_path.read_text(encoding="utf-8")
-    tokens = tokenize_text(text)
-    chunks = split_into_chunks(tokens, max_words=35)
-
-    # 既存ファイルがあれば途中経過を読み込む
-    if output_path.exists():
-        existing = json.loads(output_path.read_text(encoding="utf-8"))
-        glosses = existing.get("glosses", ["" for _ in tokens])
-        if len(glosses) != len(tokens):
-            glosses = ["" for _ in tokens]
-    else:
-        glosses = ["" for _ in tokens]
-
+def save_gloss_json(output_path: Path, book_id: str, tokens: list[str], glosses: list[str | None]) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "bookId": book_id,
+        "tokens": tokens,
+        "glosses": glosses,
+    }
+    output_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    for c_idx, (start, end) in enumerate(chunks, start=1):
-        sub_tokens = tokens[start:end]
-        # すでに全単語の訳が埋まっているチャンクはスキップ
-        if all(
-            (not is_translatable_word(tok)) or bool(glosses[start + i])
-            for i, tok in enumerate(sub_tokens)
-        ):
+
+def build_gloss_json(
+    input_path: Path,
+    output_path: Path,
+    book_id: str,
+    save_every: int = 200,
+    max_words: int | None = None,
+) -> None:
+    full_text = input_path.read_text(encoding="utf-8")
+    tokens = TOKEN_RE.findall(full_text)
+
+    offsets: list[int] = []
+    cursor = 0
+    for tok in tokens:
+        offsets.append(cursor)
+        cursor += len(tok)
+
+    glosses = load_existing_glosses(output_path, len(tokens))
+    processed_new = 0
+
+    for idx, tok in enumerate(tokens):
+        if not WORD_RE.match(tok):
+            continue
+        if glosses[idx]:
             continue
 
-        context_text = "".join(sub_tokens)
-        sub_glosses = call_openai_glosses(sub_tokens, context_text)
+        context = get_context_around_offset(full_text, offsets[idx], len(tok))
+        gloss = translate_word_in_context(tok, context).strip()
+        glosses[idx] = gloss if gloss else None
+        processed_new += 1
 
-        for i, g in enumerate(sub_glosses):
-            if g:
-                glosses[start + i] = g
+        if save_every > 0 and processed_new % save_every == 0:
+            save_gloss_json(output_path, book_id, tokens, glosses)
+            print(f"[{book_id}] saved progress ({processed_new} new words)")
 
-        # チャンクごとに保存して中断耐性を確保
-        output_path.write_text(
-            json.dumps(
-                {
-                    "source": input_path.name,
-                    "tokens": tokens,
-                    "glosses": glosses,
-                },
-                ensure_ascii=False,
-                separators=(",", ":"),
-            ),
-            encoding="utf-8",
-        )
-        print(f"[{c_idx}/{len(chunks)}] saved tokens {start}..{end}", flush=True)
-        time.sleep(sleep_sec)
+        if max_words is not None and processed_new >= max_words:
+            break
+
+    save_gloss_json(output_path, book_id, tokens, glosses)
+    print(f"[{book_id}] completed -> {output_path} (total tokens: {len(tokens)})")
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Build pre-generated gloss JSON from a text file.")
+    parser.add_argument("--input", required=True, type=Path, help="Path to source .txt file")
+    parser.add_argument("--output", required=True, type=Path, help="Path to output *_ja.json file")
+    parser.add_argument("--book-id", default=None, help="Book identifier (defaults to input stem)")
+    parser.add_argument("--save-every", type=int, default=200, help="Save checkpoint every N new words")
+    parser.add_argument("--max-words", type=int, default=None, help="Limit number of new words to translate")
+    return parser.parse_args()
 
 
 if __name__ == "__main__":
-    base_dir = Path(__file__).resolve().parent.parent
+    args = parse_args()
+    book_id = args.book_id or args.input.stem
     build_gloss_json(
-        input_path=base_dir / "data" / "christmas_carol.txt",
-        output_path=base_dir / "data" / "christmas_carol_ja.json",
+        input_path=args.input,
+        output_path=args.output,
+        book_id=book_id,
+        save_every=args.save_every,
+        max_words=args.max_words,
     )
