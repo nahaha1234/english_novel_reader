@@ -1,576 +1,530 @@
-const translator = new GlossTranslator({
-  glossJsonUrl: "./data/christmas_carol_ja.json",
-});
-
-// Python 側と同じトークン分割ルール
 const TOKEN_RE = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*|[^\sA-Za-z0-9]+|\s+/g;
-const WORD_RE = /^[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*$/;
-
-const CHARS_PER_PAGE = 1800;
-
-const FALLBACK_BOOKS = [
-  {
-    id: "christmas_carol",
-    title: "A Christmas Carol",
-    author: "Charles Dickens",
-    textUrl: "./data/christmas_carol.txt",
-    glossUrl: "./data/christmas_carol_ja.json",
-    sourceNote: "Text from Project Gutenberg (Public Domain). Glosses pre-generated.",
-  },
-  {
-    id: "animal_farm",
-    title: "Animal Farm",
-    author: "George Orwell",
-    textUrl: "./data/animal_farm.txt",
-    glossUrl: "./data/animal_farm_ja.json",
-    sourceNote: "Text from Project Gutenberg (Public Domain). Glosses pre-generated.",
-  },
-];
-
-const HEADING_PREFIX_RE =
-  /^(?:STAVE|CHAPTER|PART|BOOK|ACT|PROLOGUE|EPILOGUE|SECTION)\b/i;
+const WORD_RE = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/;
+const TARGET_WORDS_PER_PAGE = 260;
+const CATALOG_HASH = "#catalog";
+const STORAGE_BOOK_KEY = "novel_reader_selected_book_v1";
 
 const state = {
-  booksList: [],
-  booksMap: {},
-  defaultBookId: "christmas_carol",
-  viewMode: "catalog", // "catalog" | "reader"
-  bookId: null,
-  fullText: "",
+  books: [],
+  activeBook: null,
+  novelText: "",
   tokens: [],
-  tokenOffsets: [], // 各トークンの全文中の開始文字位置
-  pages: [],        // 各ページに含まれるトークンインデックスの範囲 { startIdx, endIdx }
+  blocks: null,
+  toc: [],
+  pages: [],
   currentPage: 1,
-  eventsBound: false,
+  viewMode: "reader", // "reader" | "catalog"
 };
 
-async function loadBooksConfig() {
-  if (state.booksList.length > 0) return state.booksList;
-
-  try {
-    const res = await fetch("./data/books.json", { cache: "no-cache" });
-    if (!res.ok) throw new Error(`Failed to load books.json: ${res.status}`);
-    const data = await res.json();
-    const list =
-      Array.isArray(data.books) && data.books.length > 0 ? data.books : FALLBACK_BOOKS;
-    state.booksList = list;
-    state.booksMap = Object.fromEntries(list.filter((b) => b && b.id).map((b) => [b.id, b]));
-    state.defaultBookId =
-      data.defaultBookId && state.booksMap[data.defaultBookId]
-        ? data.defaultBookId
-        : list[0]?.id || "christmas_carol";
-    return list;
-  } catch (err) {
-    console.warn("Using fallback books list:", err);
-    state.booksList = FALLBACK_BOOKS;
-    state.booksMap = Object.fromEntries(FALLBACK_BOOKS.map((b) => [b.id, b]));
-    state.defaultBookId = "christmas_carol";
-    return FALLBACK_BOOKS;
-  }
+function getElements() {
+  return {
+    catalogView: document.getElementById("catalog-view"),
+    readerView: document.getElementById("reader-view"),
+    catalogList: document.getElementById("catalog-list"),
+    openCatalogBtn: document.getElementById("open-catalog-btn"),
+    backToReaderBtn: document.getElementById("back-to-reader-btn"),
+    bookTitleEl: document.getElementById("book-title"),
+    bookSelect: document.getElementById("book-select"),
+    readerEl: document.getElementById("reader"),
+    prevBtn: document.getElementById("prev-page"),
+    nextBtn: document.getElementById("next-page"),
+    pageInput: document.getElementById("page-input"),
+    pageTotal: document.getElementById("page-total"),
+  };
 }
 
 function getBookIdFromUrl() {
   const params = new URLSearchParams(window.location.search);
-  const queryBook = params.get("book");
-  if (queryBook && Object.prototype.hasOwnProperty.call(state.booksMap, queryBook)) {
-    return queryBook;
+  const raw = params.get("book");
+  return raw && raw.trim() ? raw.trim() : null;
+}
+
+function setBookIdInUrl(bookId, { replace = false } = {}) {
+  const url = new URL(window.location.href);
+  if (bookId) {
+    url.searchParams.set("book", bookId);
+  } else {
+    url.searchParams.delete("book");
+  }
+  if (replace) {
+    window.history.replaceState({ bookId }, "", url.toString());
+  } else {
+    window.history.pushState({ bookId }, "", url.toString());
+  }
+}
+
+function loadSavedBookId() {
+  try {
+    const val = window.localStorage.getItem(STORAGE_BOOK_KEY);
+    return val && val.trim() ? val.trim() : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function saveBookId(bookId) {
+  try {
+    if (bookId) {
+      window.localStorage.setItem(STORAGE_BOOK_KEY, bookId);
+    }
+  } catch (_) {
+    // ストレージ利用不可時は無視
+  }
+}
+
+function resolveBookById(bookId) {
+  if (!bookId || !Array.isArray(state.books)) return null;
+  return state.books.find((b) => b.id === bookId) || null;
+}
+
+function resolveBlocksUrl(book) {
+  if (!book) return null;
+  if (book.blocksUrl) return book.blocksUrl;
+  if (book.textUrl && book.textUrl.endsWith(".txt")) {
+    return book.textUrl.replace(/\.txt$/, "_blocks.json");
   }
   return null;
 }
 
-function setUrlBookParam(bookIdOrNull) {
-  const url = new URL(window.location.href);
-  if (bookIdOrNull) {
-    url.searchParams.set("book", bookIdOrNull);
-  } else {
-    url.searchParams.delete("book");
+function setViewMode(mode, { updateHash = true } = {}) {
+  const els = getElements();
+  const nextMode = mode === "catalog" ? "catalog" : "reader";
+  state.viewMode = nextMode;
+
+  const isCatalog = nextMode === "catalog";
+  if (els.catalogView) {
+    els.catalogView.hidden = !isCatalog;
+    els.catalogView.classList.toggle("is-active", isCatalog);
   }
-  window.history.replaceState({}, "", url.toString());
-}
+  if (els.readerView) {
+    els.readerView.hidden = isCatalog;
+    els.readerView.classList.toggle("is-active", !isCatalog);
+  }
 
-function populateBookSelect(selectedValue = "") {
-  const selectEl = document.getElementById("bookSelect");
-  if (!selectEl) return;
-
-  if (selectEl.options.length !== state.booksList.length + 1) {
-    selectEl.textContent = "";
-
-    const catalogOpt = document.createElement("option");
-    catalogOpt.value = "";
-    catalogOpt.textContent = "目次（作品一覧）";
-    selectEl.appendChild(catalogOpt);
-
-    for (const book of state.booksList) {
-      const opt = document.createElement("option");
-      opt.value = book.id;
-      opt.textContent = book.author ? `${book.title} — ${book.author}` : book.title;
-      selectEl.appendChild(opt);
+  if (updateHash) {
+    if (isCatalog && window.location.hash !== CATALOG_HASH) {
+      window.history.pushState(
+        { bookId: state.activeBook?.id || null, viewMode: "catalog" },
+        "",
+        `${window.location.pathname}${window.location.search}${CATALOG_HASH}`
+      );
+    } else if (!isCatalog && window.location.hash === CATALOG_HASH) {
+      window.history.pushState(
+        { bookId: state.activeBook?.id || null, viewMode: "reader" },
+        "",
+        `${window.location.pathname}${window.location.search}`
+      );
     }
   }
-
-  selectEl.value = selectedValue;
 }
 
-function setViewMode(mode) {
-  state.viewMode = mode;
-  const catalogEl = document.getElementById("catalog");
-  const readerEl = document.getElementById("reader");
-  const pageNavEl = document.getElementById("pageNav");
+function renderBookSelector() {
+  const els = getElements();
+  if (!els.bookSelect) return;
 
-  const isReader = mode === "reader";
-  if (catalogEl) catalogEl.hidden = isReader;
-  if (readerEl) readerEl.hidden = !isReader;
-  if (pageNavEl) pageNavEl.hidden = !isReader;
+  els.bookSelect.textContent = "";
+  for (const book of state.books) {
+    const opt = document.createElement("option");
+    opt.value = book.id;
+    opt.textContent = book.author ? `${book.title} — ${book.author}` : book.title;
+    if (state.activeBook && state.activeBook.id === book.id) {
+      opt.selected = true;
+    }
+    els.bookSelect.appendChild(opt);
+  }
 }
 
 function renderCatalog() {
-  setViewMode("catalog");
-  state.bookId = null;
+  const els = getElements();
+  if (!els.catalogList) return;
 
-  document.title = "目次 — English Novel Reader";
-  const bookTitleEl = document.getElementById("bookTitle");
-  if (bookTitleEl) bookTitleEl.textContent = "作品一覧（目次）";
+  els.catalogList.textContent = "";
 
-  populateBookSelect("");
+  for (const book of state.books) {
+    const card = document.createElement("article");
+    card.className = "catalog-card";
+    if (state.activeBook && state.activeBook.id === book.id) {
+      card.classList.add("is-current");
+    }
 
-  const sourceNoteEl = document.getElementById("sourceNote");
-  if (sourceNoteEl) {
-    sourceNoteEl.textContent = "読みたい作品を選ぶとリーダー画面を開きます。";
-  }
-
-  const catalogEl = document.getElementById("catalog");
-  if (!catalogEl) return;
-
-  catalogEl.textContent = "";
-
-  const heading = document.createElement("h1");
-  heading.className = "catalog-heading";
-  heading.textContent = "目次";
-  catalogEl.appendChild(heading);
-
-  const listEl = document.createElement("div");
-  listEl.className = "catalog-list";
-
-  for (const book of state.booksList) {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "book-card";
-
-    const titleEl = document.createElement("div");
-    titleEl.className = "book-card-title";
+    const titleEl = document.createElement("h2");
+    titleEl.className = "catalog-card-title";
     titleEl.textContent = book.title;
 
-    const authorEl = document.createElement("div");
-    authorEl.className = "book-card-author";
+    const authorEl = document.createElement("p");
+    authorEl.className = "catalog-card-author";
     authorEl.textContent = book.author || "";
 
-    const noteEl = document.createElement("div");
-    noteEl.className = "book-card-note";
-    noteEl.textContent = book.sourceNote || "";
+    const actionRow = document.createElement("div");
+    actionRow.className = "catalog-card-actions";
 
-    card.appendChild(titleEl);
-    if (book.author) card.appendChild(authorEl);
-    if (book.sourceNote) card.appendChild(noteEl);
-
-    card.addEventListener("click", async () => {
-      setUrlBookParam(book.id);
-      await openBook(book.id);
+    const readBtn = document.createElement("button");
+    readBtn.type = "button";
+    readBtn.className = "catalog-read-btn";
+    readBtn.textContent =
+      state.activeBook && state.activeBook.id === book.id ? "続きを読む" : "この作品を読む";
+    readBtn.addEventListener("click", async () => {
+      setViewMode("reader", { updateHash: true });
+      await openBook(book.id, { pushUrl: true });
     });
 
-    listEl.appendChild(card);
-  }
+    actionRow.appendChild(readBtn);
+    card.appendChild(titleEl);
+    if (book.author) {
+      card.appendChild(authorEl);
+    }
+    if (book.sourceNote) {
+      const noteEl = document.createElement("p");
+      noteEl.className = "catalog-card-note";
+      noteEl.textContent = book.sourceNote;
+      card.appendChild(noteEl);
+    }
+    card.appendChild(actionRow);
 
-  catalogEl.appendChild(listEl);
-}
-
-function applyBookMetadata(book) {
-  const displayTitle = book.author ? `${book.title} — ${book.author}` : book.title;
-  document.title = `${displayTitle} — English Novel Reader`;
-
-  const bookTitleEl = document.getElementById("bookTitle");
-  if (bookTitleEl) bookTitleEl.textContent = displayTitle;
-
-  populateBookSelect(book.id);
-
-  const sourceNoteEl = document.getElementById("sourceNote");
-  if (sourceNoteEl && book.sourceNote) {
-    sourceNoteEl.textContent = book.sourceNote;
+    els.catalogList.appendChild(card);
   }
 }
 
-function buildTokenOffsets(fullText, tokens) {
-  const offsets = [];
-  let cursor = 0;
-  for (const tok of tokens) {
-    offsets.push(cursor);
-    cursor += tok.length;
-  }
-  return offsets;
+function tokenizeText(text) {
+  const matches = text.match(TOKEN_RE);
+  return matches ? matches : [];
 }
 
-function buildPages(fullText, tokens, tokenOffsets, charsPerPage = CHARS_PER_PAGE) {
-  if (tokens.length === 0) {
-    return [{ startIdx: 0, endIdx: 0 }];
-  }
-
+function buildPages(tokens, targetWordsPerPage = TARGET_WORDS_PER_PAGE) {
   const pages = [];
+  if (!tokens.length) {
+    return [{ startIdx: 0, endIdx: 0, wordCount: 0 }];
+  }
+
   let startIdx = 0;
-  let pageStartChar = 0;
+  let wordCount = 0;
 
   for (let i = 0; i < tokens.length; i++) {
-    const endChar = tokenOffsets[i] + tokens[i].length;
-    const isLast = i === tokens.length - 1;
-
-    if (endChar - pageStartChar >= charsPerPage || isLast) {
-      let endIdx = i + 1;
-      if (!isLast) {
-        for (let look = i; look > startIdx && i - look < 30; look--) {
-          if (tokens[look].includes("\n") || [".", "!", "?"].includes(tokens[look])) {
-            endIdx = look + 1;
-            break;
-          }
-        }
-      }
-      pages.push({ startIdx, endIdx });
-      startIdx = endIdx;
-      pageStartChar = startIdx < tokens.length ? tokenOffsets[startIdx] : fullText.length;
-      i = endIdx - 1;
+    const tok = tokens[i];
+    if (WORD_RE.test(tok)) {
+      wordCount++;
     }
-  }
 
-  return pages.length > 0 ? pages : [{ startIdx: 0, endIdx: tokens.length }];
-}
+    const isLastToken = i === tokens.length - 1;
+    // 段落区切り（空行）付近で切るとページ境界が自然になる
+    const isParagraphBreak = /^\r?\n\s*\r?\n/.test(tok) || (tok.includes("\n") && i + 1 < tokens.length && /^\r?\n/.test(tokens[i + 1]));
 
-function isLikelyHeadingLine(lineText) {
-  const trimmed = lineText.trim();
-  if (!trimmed || trimmed.length > 70) return false;
-  if (/[.!?:;]$/.test(trimmed)) return false;
-
-  if (HEADING_PREFIX_RE.test(trimmed)) {
-    return true;
-  }
-
-  const letters = trimmed.replace(/[^A-Za-z]/g, "");
-  if (letters.length >= 3 && letters === letters.toUpperCase()) {
-    return true;
-  }
-
-  const words = trimmed.split(/\s+/);
-  if (
-    words.length >= 1 &&
-    words.length <= 7 &&
-    !/\b(?:was|were|had|has|have|is|are|went|came|said)\b/i.test(trimmed)
-  ) {
-    return true;
-  }
-
-  return false;
-}
-
-// トークン範囲 [startIdx, endIdx) を単一改行（\r?\n）ごとの範囲 [{ start, end, text }] に分割する
-function splitRangeBySingleNewline(startIdx, endIdx) {
-  const lines = [];
-  let lineStart = startIdx;
-
-  for (let i = startIdx; i < endIdx; i++) {
-    if (/\r?\n/.test(state.tokens[i])) {
-      lines.push({
-        start: lineStart,
-        end: i,
-        text: state.tokens.slice(lineStart, i).join(""),
+    if ((wordCount >= targetWordsPerPage && isParagraphBreak) || wordCount >= targetWordsPerPage + 80 || isLastToken) {
+      pages.push({
+        startIdx,
+        endIdx: i + 1,
+        wordCount,
       });
-      lineStart = i + 1;
+      startIdx = i + 1;
+      wordCount = 0;
     }
   }
 
-  if (lineStart < endIdx) {
-    lines.push({
-      start: lineStart,
-      end: endIdx,
-      text: state.tokens.slice(lineStart, endIdx).join(""),
+  if (startIdx < tokens.length) {
+    pages.push({
+      startIdx,
+      endIdx: tokens.length,
+      wordCount,
     });
   }
 
-  return lines;
+  return pages;
 }
 
-function renderSegment(container, segStart, segEnd, getCurrentPara, setCurrentPara) {
-  if (segStart >= segEnd) return;
+function createTokenElement(token, tokenIndex) {
+  if (/^\s+$/.test(token)) {
+    return document.createTextNode(token);
+  }
 
-  const lines = splitRangeBySingleNewline(segStart, segEnd);
-  let idx = 0;
-  let headingCount = 0;
+  if (!WORD_RE.test(token)) {
+    const span = document.createElement("span");
+    span.className = "punct";
+    span.textContent = token;
+    return span;
+  }
 
-  while (idx < lines.length) {
-    const line = lines[idx];
-    const trimmed = line.text.trim();
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "word-token";
+  btn.textContent = token;
+  btn.dataset.tokenIndex = String(tokenIndex);
 
-    if (!trimmed) {
-      idx++;
+  if (window.GlossTranslator && typeof window.GlossTranslator.attachTokenEvents === "function") {
+    window.GlossTranslator.attachTokenEvents(btn, token, tokenIndex);
+  }
+
+  return btn;
+}
+
+function appendTokensIntoBlock(container, startIdx, endIdx) {
+  const safeStart = Math.max(0, startIdx);
+  const safeEnd = Math.min(state.tokens.length, endIdx);
+  for (let i = safeStart; i < safeEnd; i++) {
+    container.appendChild(createTokenElement(state.tokens[i], i));
+  }
+}
+
+function renderBlocksForPage(container, pageStartIdx, pageEndIdx) {
+  container.textContent = "";
+  const blocks = state.blocks || [];
+
+  for (const block of blocks) {
+    if (typeof block.token_start !== "number" || typeof block.token_end !== "number") {
+      continue;
+    }
+    if (block.token_end <= pageStartIdx || block.token_start >= pageEndIdx) {
       continue;
     }
 
-    const wordCount = trimmed.split(/\s+/).length;
-    const canBeHeading =
-      (headingCount === 0 && isLikelyHeadingLine(trimmed)) ||
-      (headingCount > 0 &&
-        headingCount < 3 &&
-        trimmed.length <= 60 &&
-        !/[.!?:;]$/.test(trimmed) &&
-        wordCount <= 7);
+    const sliceStart = Math.max(block.token_start, pageStartIdx);
+    const sliceEnd = Math.min(block.token_end, pageEndIdx);
+    if (sliceStart >= sliceEnd) continue;
 
-    if (!canBeHeading) {
-      break;
-    }
-
-    const currentPara = getCurrentPara();
-    if (currentPara) {
-      container.appendChild(currentPara);
-      setCurrentPara(null);
-    }
-
-    const tag = headingCount === 0 ? "h2" : "h3";
-    const headingEl = document.createElement(tag);
-    headingEl.className = headingCount === 0 ? "chapter-heading" : "sub-heading";
-    appendTokensIntoBlock(headingEl, line.start, line.end);
-    container.appendChild(headingEl);
-
-    headingCount++;
-    idx++;
-  }
-
-  if (idx < lines.length) {
-    const restStart = lines[idx].start;
-    const restEnd = segEnd;
-    const restText = state.tokens.slice(restStart, restEnd).join("");
-
-    if (restText.trim().length > 0) {
-      let para = getCurrentPara();
-      if (!para) {
-        para = document.createElement("p");
-        setCurrentPara(para);
-      }
-      appendTokensIntoBlock(para, restStart, restEnd);
+    if (block.kind === "heading") {
+      const level = typeof block.level === "number" && block.level > 0 ? block.level : 2;
+      const tag = level <= 2 ? "h2" : "h3";
+      const headingEl = document.createElement(tag);
+      headingEl.className = tag === "h2" ? "chapter-heading" : "sub-heading";
+      appendTokensIntoBlock(headingEl, sliceStart, sliceEnd);
+      container.appendChild(headingEl);
+    } else {
+      const pEl = document.createElement("p");
+      pEl.className = "body-paragraph";
+      appendTokensIntoBlock(pEl, sliceStart, sliceEnd);
+      container.appendChild(pEl);
     }
   }
-}
-
-function setWordGloss(wordEl, glossText) {
-  let glossEl = wordEl.querySelector(".gloss");
-  if (!glossEl) {
-    glossEl = document.createElement("span");
-    glossEl.className = "gloss";
-    wordEl.appendChild(glossEl);
-  }
-  glossEl.textContent = glossText;
-}
-
-function getContextAroundToken(tokenIndex) {
-  const charPos = state.tokenOffsets[tokenIndex] ?? 0;
-  const start = Math.max(0, charPos - 120);
-  const end = Math.min(state.fullText.length, charPos + 140);
-  return state.fullText.slice(start, end);
-}
-
-async function handleWordClick(word, tokenIndex, wordEl) {
-  const existingGloss = wordEl.querySelector(".gloss");
-  if (existingGloss) {
-    existingGloss.remove();
-    return;
-  }
-
-  setWordGloss(wordEl, "…");
-  const context = getContextAroundToken(tokenIndex);
-
-  try {
-    const { gloss } = await translator.translateToken({
-      word,
-      context,
-      tokenIndex,
-    });
-    setWordGloss(wordEl, gloss || "—");
-  } catch (err) {
-    console.error(err);
-    setWordGloss(wordEl, "—");
-  }
-}
-
-function createTokenNode(tok, idx) {
-  if (WORD_RE.test(tok)) {
-    const span = document.createElement("span");
-    span.className = "word";
-    span.textContent = tok;
-    span.dataset.tokenIndex = String(idx);
-    span.addEventListener("click", (e) => {
-      e.stopPropagation();
-      handleWordClick(tok, idx, span);
-    });
-    return span;
-  }
-  return document.createTextNode(tok);
-}
-
-function appendTokensIntoBlock(blockEl, startIdx, endIdx) {
-  const fragment = document.createDocumentFragment();
-  for (let idx = startIdx; idx < endIdx; idx++) {
-    fragment.appendChild(createTokenNode(state.tokens[idx], idx));
-  }
-  blockEl.appendChild(fragment);
-}
-
-function renderPage(pageNumber) {
-  const container = document.getElementById("reader");
-  if (!container) return;
-
-  const clamped = Math.min(Math.max(1, pageNumber), state.pages.length);
-  state.currentPage = clamped;
-
-  const { startIdx, endIdx } = state.pages[clamped - 1];
-  container.textContent = "";
-
-  let segStart = startIdx;
-  let currentPara = null;
-  const getCurrentPara = () => currentPara;
-  const setCurrentPara = (el) => {
-    currentPara = el;
-  };
-
-  for (let i = startIdx; i < endIdx; i++) {
-    const tok = state.tokens[i];
-    if (/\n\s*\n/.test(tok)) {
-      renderSegment(container, segStart, i, getCurrentPara, setCurrentPara);
-      if (currentPara) {
-        container.appendChild(currentPara);
-        currentPara = null;
-      }
-      segStart = i + 1;
-    }
-  }
-
-  renderSegment(container, segStart, endIdx, getCurrentPara, setCurrentPara);
-  if (currentPara) {
-    container.appendChild(currentPara);
-  }
-
-  updatePaginationUI();
 }
 
 function updatePaginationUI() {
-  const prevBtn = document.getElementById("prevPageBtn");
-  const nextBtn = document.getElementById("nextPageBtn");
-  const pageInput = document.getElementById("pageInput");
-  const totalPagesEl = document.getElementById("totalPages");
+  const els = getElements();
+  const totalPages = Math.max(1, state.pages.length);
+  const current = Math.min(Math.max(1, state.currentPage), totalPages);
 
-  const total = state.pages.length;
-  if (totalPagesEl) totalPagesEl.textContent = String(total);
-  if (pageInput) {
-    pageInput.max = String(total);
-    pageInput.value = String(state.currentPage);
+  if (els.pageTotal) {
+    els.pageTotal.textContent = String(totalPages);
   }
-  if (prevBtn) prevBtn.disabled = state.currentPage <= 1;
-  if (nextBtn) nextBtn.disabled = state.currentPage >= total;
+  if (els.pageInput) {
+    els.pageInput.min = "1";
+    els.pageInput.max = String(totalPages);
+    els.pageInput.value = String(current);
+  }
+  if (els.prevBtn) {
+    els.prevBtn.disabled = current <= 1;
+  }
+  if (els.nextBtn) {
+    els.nextBtn.disabled = current >= totalPages;
+  }
 }
 
-async function openBook(bookId) {
-  await loadBooksConfig();
-  const book = state.booksMap[bookId];
+function renderPage(pageNumber) {
+  const els = getElements();
+  if (!els.readerEl) return;
+
+  if (window.GlossTranslator && typeof window.GlossTranslator.hidePopup === "function") {
+    window.GlossTranslator.hidePopup();
+  }
+
+  const totalPages = Math.max(1, state.pages.length);
+  const clamped = Math.min(Math.max(1, Number(pageNumber) || 1), totalPages);
+  state.currentPage = clamped;
+
+  const { startIdx, endIdx } = state.pages[clamped - 1] || { startIdx: 0, endIdx: state.tokens.length };
+
+  if (Array.isArray(state.blocks) && state.blocks.length > 0) {
+    renderBlocksForPage(els.readerEl, startIdx, endIdx);
+  } else {
+    els.readerEl.textContent = "";
+    const pEl = document.createElement("p");
+    pEl.className = "body-paragraph";
+    appendTokensIntoBlock(pEl, startIdx, endIdx);
+    els.readerEl.appendChild(pEl);
+  }
+
+  updatePaginationUI();
+  els.readerEl.scrollTop = 0;
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+async function fetchBlocksIfAvailable(book) {
+  const blocksUrl = resolveBlocksUrl(book);
+  if (!blocksUrl) return null;
+
+  try {
+    const res = await fetch(blocksUrl, { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data && Array.isArray(data.blocks)) {
+      return data.blocks;
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function openBook(bookId, { pushUrl = false, page = 1 } = {}) {
+  const els = getElements();
+  const book = resolveBookById(bookId) || state.books[0];
   if (!book) {
-    renderCatalog();
+    if (els.readerEl) {
+      els.readerEl.textContent = "表示できる作品が見つかりませんでした。";
+    }
     return;
   }
 
-  state.bookId = book.id;
-  setViewMode("reader");
-  applyBookMetadata(book);
-  translator.setGlossJsonUrl(book.glossUrl);
+  state.activeBook = book;
+  saveBookId(book.id);
+  renderBookSelector();
+  renderCatalog();
 
-  const container = document.getElementById("reader");
-  if (container) container.textContent = "Loading...";
-
-  try {
-    const res = await fetch(book.textUrl, { cache: "no-cache" });
-    if (!res.ok) throw new Error(`Failed to load text: ${res.status}`);
-    const novelText = await res.text();
-
-    state.fullText = novelText;
-    state.tokens = novelText.match(TOKEN_RE) || [];
-    state.tokenOffsets = buildTokenOffsets(novelText, state.tokens);
-    state.pages = buildPages(novelText, state.tokens, state.tokenOffsets);
-    state.currentPage = 1;
-
-    await translator.loadPrebuiltGlosses();
-    renderPage(1);
-  } catch (err) {
-    console.error(err);
-    if (container) container.textContent = "本文を読み込めませんでした。";
+  if (els.bookTitleEl) {
+    els.bookTitleEl.textContent = book.author ? `${book.title} — ${book.author}` : book.title;
   }
+  document.title = `${book.title} | 英語小説リーダー`;
+
+  if (pushUrl) {
+    setBookIdInUrl(book.id, { replace: false });
+  }
+
+  if (window.GlossTranslator && typeof window.GlossTranslator.setGlossJsonUrl === "function") {
+    window.GlossTranslator.setGlossJsonUrl(book.glossUrl || null);
+  }
+
+  if (els.readerEl) {
+    els.readerEl.textContent = "本文を読み込んでいます...";
+  }
+
+  const [textRes, blocks] = await Promise.all([
+    fetch(book.textUrl, { cache: "no-store" }),
+    fetchBlocksIfAvailable(book),
+  ]);
+
+  if (!textRes.ok) {
+    if (els.readerEl) {
+      els.readerEl.textContent = `本文の読み込みに失敗しました（HTTP ${textRes.status}）。`;
+    }
+    return;
+  }
+
+  const text = await textRes.text();
+  state.novelText = text;
+  state.tokens = tokenizeText(text);
+  state.blocks = blocks;
+  state.pages = buildPages(state.tokens, TARGET_WORDS_PER_PAGE);
+
+  renderPage(page);
+}
+
+async function loadCatalog() {
+  const res = await fetch("./data/books.json", { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`books.json の読み込みに失敗しました（HTTP ${res.status}）`);
+  }
+  const data = await res.json();
+  const books = Array.isArray(data.books) ? data.books : [];
+  state.books = books;
+  return {
+    books,
+    defaultBookId: data.defaultBookId || (books[0] && books[0].id) || null,
+  };
 }
 
 function bindEvents() {
-  if (state.eventsBound) return;
-  state.eventsBound = true;
+  const els = getElements();
 
-  document.getElementById("homeBtn")?.addEventListener("click", () => {
-    setUrlBookParam(null);
-    renderCatalog();
-    window.scrollTo({ top: 0, behavior: "instant" });
-  });
-
-  document.getElementById("prevPageBtn")?.addEventListener("click", () => {
-    if (state.viewMode === "reader" && state.currentPage > 1) {
-      renderPage(state.currentPage - 1);
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
-  });
-
-  document.getElementById("nextPageBtn")?.addEventListener("click", () => {
-    if (state.viewMode === "reader" && state.currentPage < state.pages.length) {
-      renderPage(state.currentPage + 1);
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
-  });
-
-  document.getElementById("pageInput")?.addEventListener("change", (e) => {
-    if (state.viewMode !== "reader") return;
-    const target = Number.parseInt(e.target.value, 10);
-    if (!Number.isNaN(target)) {
-      renderPage(target);
-      window.scrollTo({ top: 0, behavior: "instant" });
-    } else {
-      e.target.value = String(state.currentPage);
-    }
-  });
-
-  document.getElementById("bookSelect")?.addEventListener("change", async (e) => {
-    const val = e.target.value;
-    if (!val) {
-      setUrlBookParam(null);
+  if (els.openCatalogBtn) {
+    els.openCatalogBtn.addEventListener("click", () => {
       renderCatalog();
-    } else if (Object.prototype.hasOwnProperty.call(state.booksMap, val)) {
-      setUrlBookParam(val);
-      await openBook(val);
-    }
-  });
+      setViewMode("catalog", { updateHash: true });
+    });
+  }
+
+  if (els.backToReaderBtn) {
+    els.backToReaderBtn.addEventListener("click", () => {
+      setViewMode("reader", { updateHash: true });
+    });
+  }
+
+  if (els.bookSelect) {
+    els.bookSelect.addEventListener("change", async (e) => {
+      const selectedId = e.target.value;
+      setViewMode("reader", { updateHash: true });
+      await openBook(selectedId, { pushUrl: true });
+    });
+  }
+
+  if (els.prevBtn) {
+    els.prevBtn.addEventListener("click", () => {
+      renderPage(state.currentPage - 1);
+    });
+  }
+
+  if (els.nextBtn) {
+    els.nextBtn.addEventListener("click", () => {
+      renderPage(state.currentPage + 1);
+    });
+  }
+
+  if (els.pageInput) {
+    els.pageInput.addEventListener("change", (e) => {
+      renderPage(e.target.value);
+    });
+    els.pageInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        renderPage(e.target.value);
+      }
+    });
+  }
 
   window.addEventListener("popstate", async () => {
-    await loadBooksConfig();
-    const bookId = getBookIdFromUrl();
-    if (bookId) {
-      await openBook(bookId);
-    } else {
-      renderCatalog();
+    const isCatalogHash = window.location.hash === CATALOG_HASH;
+    const urlBookId = getBookIdFromUrl();
+    const targetBookId = urlBookId || state.activeBook?.id || loadSavedBookId() || state.books[0]?.id;
+
+    if (targetBookId && (!state.activeBook || state.activeBook.id !== targetBookId)) {
+      await openBook(targetBookId, { pushUrl: false });
     }
+    setViewMode(isCatalogHash ? "catalog" : "reader", { updateHash: false });
+  });
+
+  window.addEventListener("hashchange", () => {
+    const isCatalogHash = window.location.hash === CATALOG_HASH;
+    setViewMode(isCatalogHash ? "catalog" : "reader", { updateHash: false });
   });
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
+async function init() {
   bindEvents();
-  await loadBooksConfig();
 
-  const initialBookId = getBookIdFromUrl();
-  if (initialBookId) {
-    await openBook(initialBookId);
-  } else {
-    renderCatalog();
+  try {
+    const { books, defaultBookId } = await loadCatalog();
+    if (!books.length) {
+      const els = getElements();
+      if (els.readerEl) {
+        els.readerEl.textContent = "books.json に作品が登録されていません。";
+      }
+      return;
+    }
+
+    const urlBookId = getBookIdFromUrl();
+    const savedBookId = loadSavedBookId();
+    const initialBookId =
+      resolveBookById(urlBookId)?.id ||
+      resolveBookById(savedBookId)?.id ||
+      resolveBookById(defaultBookId)?.id ||
+      books[0].id;
+
+    const startsInCatalog = window.location.hash === CATALOG_HASH;
+    setViewMode(startsInCatalog ? "catalog" : "reader", { updateHash: false });
+    await openBook(initialBookId, { pushUrl: !urlBookId });
+  } catch (err) {
+    const els = getElements();
+    if (els.readerEl) {
+      els.readerEl.textContent = `初期化エラー: ${err.message}`;
+    }
   }
-});
+}
+
+document.addEventListener("DOMContentLoaded", init);
