@@ -13,7 +13,7 @@ const state = {
   toc: [],
   pages: [],
   currentPage: 1,
-  viewMode: "reader", // "reader" | "catalog"
+  viewMode: "catalog", // "reader" | "catalog"
 };
 
 function getElements() {
@@ -87,7 +87,7 @@ function resolveBlocksUrl(book) {
 
 function setViewMode(mode, { updateHash = true } = {}) {
   const els = getElements();
-  const nextMode = mode === "catalog" ? "catalog" : "reader";
+  const nextMode = mode === "reader" ? "reader" : "catalog";
   state.viewMode = nextMode;
 
   const isCatalog = nextMode === "catalog";
@@ -103,7 +103,11 @@ function setViewMode(mode, { updateHash = true } = {}) {
     els.pageNav.hidden = isCatalog;
   }
   if (els.homeBtn) {
-    els.homeBtn.textContent = isCatalog ? "本文へ" : "目次";
+    els.homeBtn.textContent = isCatalog ? "本文へ" : "本棚";
+  }
+
+  if (isCatalog && window.GlossTranslator && typeof window.GlossTranslator.hidePopup === "function") {
+    window.GlossTranslator.hidePopup();
   }
 
   if (updateHash) {
@@ -131,7 +135,7 @@ function renderBookSelector() {
 
   const catalogOpt = document.createElement("option");
   catalogOpt.value = "";
-  catalogOpt.textContent = "目次（作品一覧）";
+  catalogOpt.textContent = "本棚（作品一覧）";
   els.bookSelect.appendChild(catalogOpt);
 
   for (const book of state.books) {
@@ -157,45 +161,77 @@ function renderCatalog() {
 
   for (const book of state.books) {
     const card = document.createElement("article");
-    card.className = "catalog-card";
+    card.className = "shelf-card";
     if (state.activeBook && state.activeBook.id === book.id) {
       card.classList.add("is-current");
     }
 
+    const metaRow = document.createElement("div");
+    metaRow.className = "shelf-meta";
+
+    if (book.era) {
+      const eraBadge = document.createElement("span");
+      eraBadge.className = "shelf-badge";
+      eraBadge.textContent = book.era;
+      metaRow.appendChild(eraBadge);
+    }
+
+    if (book.length) {
+      const lenBadge = document.createElement("span");
+      lenBadge.className = "shelf-badge";
+      lenBadge.textContent = book.length;
+      metaRow.appendChild(lenBadge);
+    }
+
+    if (metaRow.childNodes.length > 0) {
+      card.appendChild(metaRow);
+    }
+
     const titleEl = document.createElement("h2");
-    titleEl.className = "catalog-card-title";
+    titleEl.className = "shelf-title";
     titleEl.textContent = book.title;
-
-    const authorEl = document.createElement("p");
-    authorEl.className = "catalog-card-author";
-    authorEl.textContent = book.author || "";
-
-    const actionRow = document.createElement("div");
-    actionRow.className = "catalog-card-actions";
-
-    const readBtn = document.createElement("button");
-    readBtn.type = "button";
-    readBtn.className = "catalog-read-btn";
-    readBtn.textContent =
-      state.activeBook && state.activeBook.id === book.id ? "続きを読む" : "この作品を読む";
-    readBtn.addEventListener("click", async () => {
-      setViewMode("reader", { updateHash: true });
-      await openBook(book.id, { pushUrl: true });
-    });
-
-    actionRow.appendChild(readBtn);
     card.appendChild(titleEl);
+
     if (book.author) {
+      const authorEl = document.createElement("p");
+      authorEl.className = "shelf-author";
+      authorEl.textContent = book.author;
       card.appendChild(authorEl);
     }
+
     if (book.sourceNote) {
       const noteEl = document.createElement("p");
-      noteEl.className = "catalog-card-note";
+      noteEl.className = "shelf-note";
       noteEl.textContent = book.sourceNote;
       card.appendChild(noteEl);
     }
-    card.appendChild(actionRow);
 
+    const actionRow = document.createElement("div");
+    actionRow.className = "shelf-actions";
+
+    const openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.className = "shelf-open-btn";
+    openBtn.textContent =
+      state.activeBook && state.activeBook.id === book.id ? "続きを読む" : "読み始める";
+
+    const startReading = async () => {
+      setViewMode("reader", { updateHash: true });
+      await openBook(book.id, { pushUrl: true });
+      renderBookSelector();
+    };
+
+    openBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      await startReading();
+    });
+
+    card.addEventListener("click", async () => {
+      await startReading();
+    });
+
+    actionRow.appendChild(openBtn);
+    card.appendChild(actionRow);
     els.catalogEl.appendChild(card);
   }
 }
@@ -484,6 +520,7 @@ function bindEvents() {
       }
       setViewMode("reader", { updateHash: true });
       await openBook(selectedId, { pushUrl: true });
+      renderBookSelector();
     });
   }
 
@@ -520,7 +557,8 @@ function bindEvents() {
     if (targetBookId && (!state.activeBook || state.activeBook.id !== targetBookId)) {
       await openBook(targetBookId, { pushUrl: false });
     }
-    setViewMode(isCatalogHash ? "catalog" : "reader", { updateHash: false });
+    const shouldBeCatalog = isCatalogHash || !urlBookId;
+    setViewMode(shouldBeCatalog ? "catalog" : "reader", { updateHash: false });
     renderBookSelector();
   });
 
@@ -546,15 +584,17 @@ async function init() {
 
     const urlBookId = getBookIdFromUrl();
     const savedBookId = loadSavedBookId();
-    const initialBookId =
+    const targetBookId =
       resolveBookById(urlBookId)?.id ||
       resolveBookById(savedBookId)?.id ||
       resolveBookById(defaultBookId)?.id ||
       books[0].id;
 
-    const startsInCatalog = window.location.hash === CATALOG_HASH;
+    await openBook(targetBookId, { pushUrl: false });
+
+    const startsInCatalog = !urlBookId || window.location.hash === CATALOG_HASH;
+    renderCatalog();
     setViewMode(startsInCatalog ? "catalog" : "reader", { updateHash: false });
-    await openBook(initialBookId, { pushUrl: !urlBookId });
     renderBookSelector();
   } catch (err) {
     const els = getElements();

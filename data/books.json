@@ -5,6 +5,8 @@
       "id": "christmas_carol",
       "title": "A Christmas Carol",
       "author": "Charles Dickens",
+      "era": "1843年（ヴィクトリア朝）",
+      "length": "中編（約2.8万語）",
       "textUrl": "./data/christmas_carol.txt",
       "glossUrl": "./data/christmas_carol_ja.json",
       "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
@@ -13,6 +15,8 @@
       "id": "animal_farm",
       "title": "Animal Farm",
       "author": "George Orwell",
+      "era": "1945年",
+      "length": "中編（約3.0万語）",
       "textUrl": "./data/animal_farm.txt",
       "glossUrl": "./data/animal_farm_ja.json",
       "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
@@ -21,6 +25,8 @@
       "id": "portrait_artist",
       "title": "A Portrait of the Artist as a Young Man",
       "author": "James Joyce",
+      "era": "1916年（モダニズム）",
+      "length": "長編（約18.2万トークン）",
       "textUrl": "./data/portrait_artist.txt",
       "blocksUrl": "./data/portrait_artist_blocks.json",
       "glossUrl": "./data/portrait_artist_ja.json",

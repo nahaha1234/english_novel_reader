@@ -1,41 +1,56 @@
-:root {
-  --bg: #faf8f3;
-  --text: #1e1e1c;
-  --gloss-text: #4a4843;
-  --border: #e5e0d5;
-  --font-serif: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, "Times New Roman", serif;
-}
-
 * {
   box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
 }
 
-html, body {
+body {
   margin: 0;
-  padding: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-serif);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
+  color: #1f2328;
+  background: #f7f6f2;
+  line-height: 1.7;
 }
 
 .top-bar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: calc(12px + env(safe-area-inset-top)) 20px 12px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
+  gap: 10px;
+  padding: 10px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2dfd7;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.home-btn,
+.page-nav button,
+.book-select-wrap select,
+.page-input-wrap input {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 10px;
+  border: 1px solid #cfc9bc;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2328;
+}
+
+.home-btn:hover,
+.page-nav button:hover:not(:disabled) {
+  background: #f2efe9;
+}
+
+.page-nav button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .book-title {
-  font-size: 0.95rem;
   font-weight: 600;
+  font-size: 15px;
+  margin-right: auto;
 }
 
 .page-nav {
@@ -44,194 +59,169 @@ html, body {
   gap: 8px;
 }
 
-.page-nav button {
-  font-family: var(--font-serif);
-  font-size: 0.9rem;
-  padding: 6px 12px;
-  background: transparent;
-  color: var(--text);
-  border: 1px solid var(--border);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
 .page-input-wrap {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.9rem;
 }
 
 .page-input-wrap input {
-  width: 4.2em;
-  padding: 4px 6px;
-  font-size: 16px; /* iPhone Safariでの自動ズーム防止 */
-  font-family: inherit;
+  width: 64px;
   text-align: right;
-  background: transparent;
-  color: var(--text);
-  border: 1px solid var(--border);
 }
 
-.reader {
-  max-width: 680px;
-  margin: 0 auto;
-  padding: 48px 24px 80px;
-  font-size: 1.2rem;
-  /* 上下の行の間に訳が収まるよう、行間を広めに確保 */
-  line-height: 2.9;
+/* 本棚（作品一覧） */
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 18px;
+  max-width: 980px;
+  margin: 28px auto;
+  padding: 0 16px 40px;
 }
 
-.reader p {
-  margin: 0 0 1.8em;
+.catalog[hidden] {
+  display: none;
 }
 
-/* 英文そのものの位置・レイアウトを変えない単語要素 */
-span.word {
-  position: relative;
-  display: inline;
+.shelf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #e2dfd7;
+  border-radius: 12px;
   cursor: pointer;
-  touch-action: manipulation;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
 }
 
-/* 行と行の上下の間に表示される日本語訳（枠・背景・下線なし） */
-span.word .gloss {
-  position: absolute;
-  left: 50%;
-  bottom: 100%;
-  transform: translateX(-50%);
-  margin-bottom: 2px;
-  white-space: nowrap;
-  font-family: var(--font-serif);
-  font-size: 0.56em;
-  line-height: 1.2;
-  color: var(--gloss-text);
-  pointer-events: none;
-  user-select: none;
+.shelf-card:hover {
+  transform: translateY(-2px);
+  border-color: #b7afa0;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
 }
 
-.source-note {
-  max-width: 680px;
-  margin: 0 auto;
-  padding: 20px 24px calc(32px + env(safe-area-inset-bottom));
-  font-size: 0.8rem;
-  color: var(--gloss-text);
-  border-top: 1px solid var(--border);
+.shelf-card.is-current {
+  border-color: #2f5d50;
 }
+
+.shelf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shelf-badge {
+  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f0ede6;
+  color: #4a463f;
+}
+
+.shelf-title {
+  margin: 2px 0 0;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.shelf-author {
+  margin: 0;
+  font-size: 14px;
+  color: #555;
+}
+
+.shelf-note {
+  margin: 0;
+  font-size: 12px;
+  color: #777;
+  line-height: 1.5;
+}
+
+.shelf-actions {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.shelf-open-btn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border: 1px solid #2f5d50;
+  border-radius: 7px;
+  background: #2f5d50;
+  color: #fff;
+  cursor: pointer;
+}
+
+.shelf-open-btn:hover {
+  background: #24493f;
+}
+
+/* 本文リーダー */
+.reader {
+  max-width: 720px;
+  margin: 28px auto;
+  padding: 28px 32px;
+  background: #ffffff;
+  border: 1px solid #e2dfd7;
+  border-radius: 12px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 19px;
+  line-height: 1.85;
+}
+
+.reader[hidden] {
+  display: none;
+}
+
+.chapter-heading {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 28px 0 14px;
+}
+
+.chapter-heading:first-child {
+  margin-top: 0;
+}
+
+.sub-heading {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 22px 0 10px;
+}
+
+.body-paragraph {
+  margin: 0 0 16px;
+}
+
 .word-token {
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
+  font: inherit;
+  color: inherit;
+  background: none;
   border: none;
   padding: 0;
   margin: 0;
-  font: inherit;
-  color: inherit;
-  line-height: inherit;
-  letter-spacing: inherit;
   cursor: pointer;
-  display: inline;
-  text-align: left;
   border-radius: 3px;
 }
 
-.word-token:hover,
-.word-token:focus-visible {
-  background-color: rgba(59, 130, 246, 0.16);
-  outline: none;
-}
-.stave-heading {
-  margin: 0.4em 0 0.2em;
-  font-size: 1.35rem;
-  font-weight: 700;
-  line-height: 1.6;
-  letter-spacing: 0.08em;
+.word-token:hover {
+  background: #eef4f1;
 }
 
-.section-heading {
-  margin: 0 0 1.4em;
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1.8;
-  letter-spacing: 0.06em;
-}
-@media (max-width: 600px) {
-  .reader {
-    padding: 28px 16px 64px;
-    font-size: 1.02rem;
-    /* 訳語（.gloss）が上下の行と重ならない最低限の行間に調整 */
-    line-height: 2.35;
-  }
-
-  .reader p {
-    margin: 0 0 1.4em;
-  }
-
-  .stave-heading {
-    font-size: 1.15rem;
-  }
-
-  .section-heading {
-    font-size: 0.95rem;
-  }
-
-  span.word .gloss {
-    font-size: 0.58em;
-    margin-bottom: 1px;
-  }
-}
-.reader p {
-  margin: 0 0 1.2em; /* 元は 1.8em */
-}
-
-@media (max-width: 600px) {
-  .reader p {
-    margin: 0 0 0.95em; /* 元は 1.4em */
-  }
-}
-.catalog {
-  max-width: 820px;
-  margin: 2rem auto;
-  padding: 0 1rem;
-}
-
-.catalog-heading {
-  font-size: 1.5rem;
-  margin-bottom: 1rem;
-}
-
-.catalog-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1rem;
-}
-
-.book-card {
-  text-align: left;
-  padding: 1.1rem 1.2rem;
-  border: 1px solid #d0d7de;
-  border-radius: 10px;
-  background: #fff;
-  cursor: pointer;
-}
-
-.book-card:hover {
-  border-color: #2563eb;
-}
-
-.book-card-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-}
-
-.book-card-author {
-  margin-top: 0.25rem;
-  color: #4b5563;
-  font-size: 0.95rem;
-}
-
-.book-card-note {
-  margin-top: 0.6rem;
-  color: #6b7280;
-  font-size: 0.85rem;
+.source-note {
+  max-width: 980px;
+  margin: 24px auto 32px;
+  padding: 0 16px;
+  font-size: 12px;
+  color: #777;
 }
