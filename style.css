@@ -170,9 +170,10 @@ body {
   border-radius: 12px;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 19px;
-  line-height: 1.92; /* 上との間隔を狭めるため調整 */
+  line-height: 2.15; /* 重なりを防ぎつつ間隔を狭めるバランス */
   /* line-height: 2.35; */
   /* line-height: 2.05; */
+  /* line-height: 1.92; */
 }
 
 .reader[hidden] {
@@ -227,9 +228,10 @@ body {
 .word-gloss {
   position: absolute;
   left: 50%;
-  bottom: 0.78em; /* 単語のすぐ上に近づけるため下げ気味に設定 */
+  bottom: 1.04em; /* 単語の文字と重ならない高さに調整 */
   /* bottom: 100%; */
   /* bottom: 0.92em; */
+  /* bottom: 0.78em; */
   transform: translateX(-50%);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
