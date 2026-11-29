@@ -5,6 +5,8 @@ const CATALOG_HASH = "#catalog";
 const STORAGE_BOOK_KEY = "novel_reader_selected_book_v1";
 const STORAGE_PROGRESS_KEY = "novel_reader_progress_v1";
 const CATALOG_PAGE_TITLE = "ENglish_book_Reader";
+const SPEECH_LANG = "en-US";
+const SPEECH_RATE = 0.95;
 
 const state = {
   books: [],
@@ -90,6 +92,21 @@ async function showGlossForToken(btnEl, word, tokenIndex) {
 }
 */
 
+function speakEnglishWord(word, lang = SPEECH_LANG, rate = SPEECH_RATE) {
+  if (!word || typeof window === "undefined" || !("speechSynthesis" in window)) {
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(word);
+    utterance.lang = lang;
+    utterance.rate = rate;
+    window.speechSynthesis.speak(utterance);
+  } catch (_) {
+    // 音声合成が利用できない環境では無視
+  }
+}
+
 function removeGlossFromToken(btnEl) {
   if (!btnEl) return;
   btnEl.classList.remove("is-active");
@@ -118,6 +135,7 @@ async function toggleGlossForToken(btnEl, word, tokenIndex) {
     return;
   }
 
+  speakEnglishWord(word);
   btnEl.classList.add("is-active");
 
   const glossEl = document.createElement("span");
