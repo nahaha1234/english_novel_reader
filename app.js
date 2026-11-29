@@ -21,6 +21,73 @@ const translator =
     ? new window.GlossTranslator()
     : null;
 
+/* 旧単一選択／ポップアップ管理用変数（コメントアウトで保持）
+let activeGlossBtn = null;
+let activeGlossPopup = null;
+
+function clearActiveGloss() {
+  if (activeGlossBtn) {
+    activeGlossBtn.classList.remove("is-active");
+    const glossEl = activeGlossBtn.querySelector(".word-gloss");
+    if (glossEl) {
+      glossEl.remove();
+    }
+    activeGlossBtn = null;
+  }
+}
+
+function ensureGlossPopup() {
+  if (activeGlossPopup) return activeGlossPopup;
+  const el = document.createElement("div");
+  el.className = "gloss-popup";
+  el.hidden = true;
+  document.body.appendChild(el);
+  activeGlossPopup = el;
+  return el;
+}
+
+function hideGlossPopup() {
+  if (activeGlossPopup) {
+    activeGlossPopup.hidden = true;
+  }
+}
+
+function positionPopupAboveToken(popup, btnEl) {
+  const rect = btnEl.getBoundingClientRect();
+  const margin = 8;
+  const sidePadding = 12;
+  popup.style.maxWidth = `${Math.min(320, window.innerWidth - sidePadding * 2)}px`;
+  popup.style.left = "0px";
+  popup.style.top = "0px";
+  const popupRect = popup.getBoundingClientRect();
+  const centerX = window.scrollX + rect.left + rect.width / 2;
+  let left = centerX - popupRect.width / 2;
+  left = Math.min(
+    Math.max(window.scrollX + sidePadding, left),
+    window.scrollX + window.innerWidth - popupRect.width - sidePadding
+  );
+  let top = window.scrollY + rect.top - popupRect.height - margin;
+  if (top < window.scrollY + sidePadding) {
+    top = window.scrollY + rect.bottom + margin;
+  }
+  popup.style.left = `${left}px`;
+  popup.style.top = `${top}px`;
+}
+
+async function showGlossForToken(btnEl, word, tokenIndex) {
+  if (!translator) return;
+  const popup = ensureGlossPopup();
+  popup.textContent = "読み込み中...";
+  popup.hidden = false;
+  positionPopupAboveToken(popup, btnEl);
+  await translator.loadPrebuiltGlosses();
+  const context = buildTokenContext(tokenIndex);
+  const { gloss } = await translator.translateToken({ word, context, tokenIndex });
+  popup.textContent = gloss || "（訳語なし）";
+  positionPopupAboveToken(popup, btnEl);
+}
+*/
+
 function removeGlossFromToken(btnEl) {
   if (!btnEl) return;
   btnEl.classList.remove("is-active");
@@ -43,7 +110,7 @@ function buildTokenContext(tokenIndex, radius = 6) {
 async function toggleGlossForToken(btnEl, word, tokenIndex) {
   if (!translator) return;
 
-  // すでに訳語が出ている単語を再クリックしたら消す
+  // すでに訳語が出ている単語を再クリックしたら消す（他単語の訳語はそのまま残す）
   if (btnEl.classList.contains("is-active") || btnEl.querySelector(".word-gloss")) {
     removeGlossFromToken(btnEl);
     return;
@@ -83,6 +150,17 @@ function getElements() {
     catalogEl: document.getElementById("catalog"),
     readerEl: document.getElementById("reader"),
     sourceNoteEl: document.getElementById("sourceNote"),
+    /* 旧レイアウト要素ID（コメントアウトで保持）
+    catalogView: document.getElementById("catalog-view"),
+    readerView: document.getElementById("reader-view"),
+    catalogList: document.getElementById("catalog-list"),
+    openCatalogBtn: document.getElementById("open-catalog-btn"),
+    backToReaderBtn: document.getElementById("back-to-reader-btn"),
+    prevPageHyphen: document.getElementById("prev-page"),
+    nextPageHyphen: document.getElementById("next-page"),
+    pageInputHyphen: document.getElementById("page-input"),
+    pageTotalHyphen: document.getElementById("page-total"),
+    */
   };
 }
 
@@ -159,6 +237,13 @@ function setViewMode(mode, { updateHash = true } = {}) {
   if (els.homeBtn) {
     els.homeBtn.textContent = isCatalog ? "本文へ" : "本棚";
   }
+
+  /* 旧ビュー切り替え時の訳語クリア処理（コメントアウトで保持）
+  if (isCatalog) {
+    clearActiveGloss();
+    hideGlossPopup();
+  }
+  */
 
   if (updateHash) {
     if (isCatalog && window.location.hash !== CATALOG_HASH) {
@@ -359,6 +444,12 @@ function createTokenElement(token, tokenIndex) {
     toggleGlossForToken(btn, token, tokenIndex);
   });
 
+  /* 旧 attachTokenEvents 連携（コメントアウトで保持）
+  if (window.GlossTranslator && typeof window.GlossTranslator.attachTokenEvents === "function") {
+    window.GlossTranslator.attachTokenEvents(btn, token, tokenIndex);
+  }
+  */
+
   return btn;
 }
 
@@ -426,6 +517,11 @@ function updatePaginationUI() {
 function renderPage(pageNumber) {
   const els = getElements();
   if (!els.readerEl) return;
+
+  /* ページ切り替え時に既存訳語を消していた処理（コメントアウトで保持）
+  clearActiveGloss();
+  hideGlossPopup();
+  */
 
   const totalPages = Math.max(1, state.pages.length);
   const clamped = Math.min(Math.max(1, Number(pageNumber) || 1), totalPages);
@@ -542,6 +638,19 @@ async function loadCatalog() {
 
 function bindEvents() {
   const els = getElements();
+
+  /* 余白クリックやスクロールで訳語を消していた処理（コメントアウトで保持）
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".word-token")) {
+      clearActiveGloss();
+    }
+    if (!e.target.closest(".word-token") && !e.target.closest(".gloss-popup")) {
+      hideGlossPopup();
+    }
+  });
+  window.addEventListener("scroll", hideGlossPopup, { passive: true });
+  window.addEventListener("resize", hideGlossPopup);
+  */
 
   if (els.homeBtn) {
     els.homeBtn.addEventListener("click", () => {
