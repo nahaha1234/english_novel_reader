@@ -170,10 +170,11 @@ body {
   border-radius: 12px;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 19px;
-  line-height: 2.15; /* 重なりを防ぎつつ間隔を狭めるバランス */
+  line-height: 2.05; /* 重なりを防ぎつつ上との間隔も詰める */
   /* line-height: 2.35; */
   /* line-height: 2.05; */
   /* line-height: 1.92; */
+  /* line-height: 2.15; */
 }
 
 .reader[hidden] {
@@ -207,7 +208,9 @@ body {
 
 .word-token {
   position: relative;
-  display: inline;
+  display: inline-block; /* inline だと absolute の bottom 基準が崩れるため変更 */
+  /* display: inline; */
+  vertical-align: baseline;
   font: inherit;
   color: inherit;
   background: none;
@@ -228,8 +231,8 @@ body {
 .word-gloss {
   position: absolute;
   left: 50%;
-  bottom: 1.04em; /* 単語の文字と重ならない高さに調整 */
-  /* bottom: 100%; */
+  bottom: 100%; /* inline-block のボタン上端のすぐ上に配置 */
+  /* bottom: 1.04em; */
   /* bottom: 0.92em; */
   /* bottom: 0.78em; */
   transform: translateX(-50%);
@@ -241,8 +244,8 @@ body {
   color: #4b5563;
   white-space: nowrap;
   pointer-events: none;
-  margin-bottom: 0;
-  /* margin-bottom: 1px; */
+  margin-bottom: 1px;
+  /* margin-bottom: 0; */
 }
 
 .source-note {
