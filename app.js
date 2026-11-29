@@ -1,5 +1,22 @@
+const BOOKS = {
+  christmas_carol: {
+    title: "A Christmas Carol — Charles Dickens",
+    textUrl: "./data/christmas_carol.txt",
+    glossJsonUrl: "./data/christmas_carol_ja.json",
+    sourceHtml:
+      'Source: Project Gutenberg EBook #46 (<em>A Christmas Carol</em> by Charles Dickens). Public domain.',
+  },
+  animal_farm: {
+    title: "Animal Farm — George Orwell",
+    textUrl: "./data/animal_farm.txt",
+    glossJsonUrl: "./data/animal_farm_ja.json",
+    sourceHtml:
+      'Source: <em>Animal Farm</em> by George Orwell.',
+  },
+};
+
 const translator = new GlossTranslator({
-  glossJsonUrl: "./data/christmas_carol_ja.json",
+  glossJsonUrl: BOOKS.christmas_carol.glossJsonUrl,
 });
 
 // Python 側と同じトークン分割ルール
@@ -9,12 +26,47 @@ const WORD_RE = /^[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*$/;
 const CHARS_PER_PAGE = 1800;
 
 const state = {
+  bookId: "christmas_carol",
   fullText: "",
   tokens: [],
   tokenOffsets: [], // 各トークンの全文中の開始文字位置
   pages: [],        // 各ページに含まれるトークンインデックスの範囲 { startIdx, endIdx }
   currentPage: 1,
+  eventsBound: false,
 };
+
+function getInitialBookId() {
+  const params = new URLSearchParams(window.location.search);
+  const queryBook = params.get("book");
+  if (queryBook && Object.prototype.hasOwnProperty.call(BOOKS, queryBook)) {
+    return queryBook;
+  }
+  return "christmas_carol";
+}
+
+function updateUrlBookParam(bookId) {
+  const url = new URL(window.location.href);
+  if (bookId === "christmas_carol") {
+    url.searchParams.delete("book");
+  } else {
+    url.searchParams.set("book", bookId);
+  }
+  window.history.replaceState({}, "", url.toString());
+}
+
+function applyBookMetadata(bookId) {
+  const book = BOOKS[bookId] || BOOKS.christmas_carol;
+  document.title = `${book.title} — English Novel Reader`;
+
+  const bookTitleEl = document.getElementById("bookTitle");
+  if (bookTitleEl) bookTitleEl.textContent = book.title;
+
+  const bookSelectEl = document.getElementById("bookSelect");
+  if (bookSelectEl) bookSelectEl.value = bookId;
+
+  const sourceNoteEl = document.getElementById("sourceNote");
+  if (sourceNoteEl) sourceNoteEl.innerHTML = book.sourceHtml;
+}
 
 function buildTokenOffsets(fullText, tokens) {
   const offsets = [];
@@ -231,9 +283,13 @@ function updatePaginationUI() {
 }
 
 function bindPaginationEvents(container) {
+  if (state.eventsBound) return;
+  state.eventsBound = true;
+
   const prevBtn = document.getElementById("prevPageBtn");
   const nextBtn = document.getElementById("nextPageBtn");
   const pageInput = document.getElementById("pageInput");
+  const bookSelect = document.getElementById("bookSelect");
 
   prevBtn?.addEventListener("click", () => {
     if (state.currentPage > 1) {
@@ -258,6 +314,13 @@ function bindPaginationEvents(container) {
       pageInput.value = String(state.currentPage);
     }
   });
+
+  bookSelect?.addEventListener("change", async () => {
+    const nextBookId = bookSelect.value;
+    if (!Object.prototype.hasOwnProperty.call(BOOKS, nextBookId)) return;
+    updateUrlBookParam(nextBookId);
+    await loadAndRenderBook(nextBookId, container);
+  });
 }
 
 async function initReader(novelText, container) {
@@ -265,20 +328,26 @@ async function initReader(novelText, container) {
   state.tokens = novelText.match(TOKEN_RE) || [];
   state.tokenOffsets = buildTokenOffsets(novelText, state.tokens);
   state.pages = buildPages(novelText, state.tokens, state.tokenOffsets);
+  state.currentPage = 1;
 
   await translator.loadPrebuiltGlosses();
   bindPaginationEvents(container);
   renderPage(container, 1);
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
-  const container = document.getElementById("reader");
-  if (!container) return;
+async function loadAndRenderBook(bookId, container) {
+  const validBookId = Object.prototype.hasOwnProperty.call(BOOKS, bookId)
+    ? bookId
+    : "christmas_carol";
+  const book = BOOKS[validBookId];
 
+  state.bookId = validBookId;
+  applyBookMetadata(validBookId);
+  translator.setGlossJsonUrl(book.glossJsonUrl);
   container.textContent = "Loading...";
 
   try {
-    const res = await fetch("./data/christmas_carol.txt", { cache: "force-cache" });
+    const res = await fetch(book.textUrl, { cache: "force-cache" });
     if (!res.ok) {
       throw new Error(`Failed to load text: ${res.status}`);
     }
@@ -288,4 +357,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.error(err);
     container.textContent = "本文を読み込めませんでした。";
   }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const container = document.getElementById("reader");
+  if (!container) return;
+
+  const initialBookId = getInitialBookId();
+  await loadAndRenderBook(initialBookId, container);
 });
