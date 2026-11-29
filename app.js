@@ -21,60 +21,17 @@ const translator =
     ? new window.GlossTranslator()
     : null;
 
-let activeGlossPopup = null;
+let activeGlossBtn = null;
 
-function ensureGlossPopup() {
-  if (activeGlossPopup) return activeGlossPopup;
-
-  const el = document.createElement("div");
-  el.className = "gloss-popup";
-  el.hidden = true;
-  document.body.appendChild(el);
-
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".word-token") && !e.target.closest(".gloss-popup")) {
-      hideGlossPopup();
+function clearActiveGloss() {
+  if (activeGlossBtn) {
+    activeGlossBtn.classList.remove("is-active");
+    const glossEl = activeGlossBtn.querySelector(".word-gloss");
+    if (glossEl) {
+      glossEl.remove();
     }
-  });
-
-  window.addEventListener("scroll", hideGlossPopup, { passive: true });
-  window.addEventListener("resize", hideGlossPopup);
-
-  activeGlossPopup = el;
-  return el;
-}
-
-function hideGlossPopup() {
-  if (activeGlossPopup) {
-    activeGlossPopup.hidden = true;
+    activeGlossBtn = null;
   }
-}
-
-function positionPopupAboveToken(popup, btnEl) {
-  const rect = btnEl.getBoundingClientRect();
-  const margin = 8;
-  const sidePadding = 12;
-
-  popup.style.maxWidth = `${Math.min(320, window.innerWidth - sidePadding * 2)}px`;
-  popup.style.left = "0px";
-  popup.style.top = "0px";
-
-  const popupRect = popup.getBoundingClientRect();
-  const centerX = window.scrollX + rect.left + rect.width / 2;
-  let left = centerX - popupRect.width / 2;
-  left = Math.min(
-    Math.max(window.scrollX + sidePadding, left),
-    window.scrollX + window.innerWidth - popupRect.width - sidePadding
-  );
-
-  // 基本は単語の真上に出し、上端にはみ出す場合だけ下に逃がす
-  let top = window.scrollY + rect.top - popupRect.height - margin;
-  if (top < window.scrollY + sidePadding) {
-    top = window.scrollY + rect.bottom + margin;
-  }
-
-  popup.style.left = `${left}px`;
-  popup.style.top = `${top}px`;
 }
 
 function buildTokenContext(tokenIndex, radius = 6) {
@@ -87,16 +44,24 @@ function buildTokenContext(tokenIndex, radius = 6) {
     .trim();
 }
 
-async function showGlossForToken(btnEl, word, tokenIndex) {
+async function toggleGlossForToken(btnEl, word, tokenIndex) {
   if (!translator) return;
 
-  const popup = ensureGlossPopup();
+  const isSameBtn = activeGlossBtn === btnEl;
+  clearActiveGloss();
+  if (isSameBtn) return;
 
-  popup.textContent = "読み込み中...";
-  popup.hidden = false;
-  positionPopupAboveToken(popup, btnEl);
+  activeGlossBtn = btnEl;
+  btnEl.classList.add("is-active");
+
+  const glossEl = document.createElement("span");
+  glossEl.className = "word-gloss";
+  glossEl.textContent = "…";
+  btnEl.appendChild(glossEl);
 
   await translator.loadPrebuiltGlosses();
+  if (activeGlossBtn !== btnEl) return;
+
   const context = buildTokenContext(tokenIndex);
   const { gloss } = await translator.translateToken({
     word,
@@ -104,8 +69,8 @@ async function showGlossForToken(btnEl, word, tokenIndex) {
     tokenIndex,
   });
 
-  popup.textContent = gloss || "（訳語なし）";
-  positionPopupAboveToken(popup, btnEl);
+  if (activeGlossBtn !== btnEl) return;
+  glossEl.textContent = gloss || "—";
 }
 
 function getElements() {
@@ -199,7 +164,7 @@ function setViewMode(mode, { updateHash = true } = {}) {
   }
 
   if (isCatalog) {
-    hideGlossPopup();
+    clearActiveGloss();
   }
 
   if (updateHash) {
@@ -398,7 +363,7 @@ function createTokenElement(token, tokenIndex) {
   btn.dataset.tokenIndex = String(tokenIndex);
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
-    showGlossForToken(btn, token, tokenIndex);
+    toggleGlossForToken(btn, token, tokenIndex);
   });
 
   return btn;
@@ -469,7 +434,7 @@ function renderPage(pageNumber) {
   const els = getElements();
   if (!els.readerEl) return;
 
-  hideGlossPopup();
+  clearActiveGloss();
 
   const totalPages = Math.max(1, state.pages.length);
   const clamped = Math.min(Math.max(1, Number(pageNumber) || 1), totalPages);
@@ -586,6 +551,12 @@ async function loadCatalog() {
 
 function bindEvents() {
   const els = getElements();
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".word-token")) {
+      clearActiveGloss();
+    }
+  });
 
   if (els.homeBtn) {
     els.homeBtn.addEventListener("click", () => {
