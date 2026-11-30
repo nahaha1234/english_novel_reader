@@ -30,17 +30,6 @@
       "textUrl": "./data/animal_farm.txt",
       "glossUrl": "./data/animal_farm_ja.json",
       "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
-    },
-    {
-      "id": "portrait_artist",
-      "title": "A Portrait of the Artist as a Young Man",
-      "author": "James Joyce",
-      "era": "1916年（モダニズム）",
-      "length": "長編（約18.2万トークン）",
-      "textUrl": "./data/portrait_artist.txt",
-      "blocksUrl": "./data/portrait_artist_blocks.json",
-      "glossUrl": "./data/portrait_artist_ja.json",
-      "sourceNote": "Extracted from EPUB. Glosses pre-generated."
     }
   ]
 }
