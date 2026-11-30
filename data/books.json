@@ -1,6 +1,16 @@
 {
-  "defaultBookId": "English_book_reader",
+  "defaultBookId": "christmas_carol",
   "books": [
+    {
+      "id": "bartleby",
+      "title": "Bartleby, the Scrivener",
+      "author": "Herman Melville",
+      "era": "1853年",
+      "length": "短編",
+      "textUrl": "./data/Bartleby.txt",
+      "glossUrl": "./data/bartleby_ja.json",
+      "sourceNote": "Short story text. Glosses pre-generated."
+    },
     {
       "id": "christmas_carol",
       "title": "A Christmas Carol",
