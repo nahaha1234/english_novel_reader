@@ -13,6 +13,7 @@ const state = {
   activeBook: null,
   novelText: "",
   tokens: [],
+  boldTokenIndices: new Set(),
   blocks: null,
   toc: [],
   pages: [],
@@ -122,7 +123,6 @@ function buildTokenContext(tokenIndex, radius = 6) {
   return state.tokens
     .slice(start, end)
     .join("")
-    .replace(/\*\*/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -441,6 +441,30 @@ function tokenizeText(text) {
   return matches ? matches : [];
 }
 
+function parseBoldAndCleanText(rawText) {
+  const boldTokenIndices = new Set();
+  const parts = rawText.split("**");
+  let cleanText = "";
+  let tokenOffset = 0;
+
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    const partTokens = tokenizeText(part);
+    const isBoldSection = i % 2 === 1 && i < parts.length - 1;
+
+    if (isBoldSection) {
+      for (let j = 0; j < partTokens.length; j++) {
+        boldTokenIndices.add(tokenOffset + j);
+      }
+    }
+
+    cleanText += part;
+    tokenOffset += partTokens.length;
+  }
+
+  return { cleanText, boldTokenIndices };
+}
+
 function buildPages(tokens, targetWordsPerPage = TARGET_WORDS_PER_PAGE) {
   const pages = [];
   if (!tokens.length) {
@@ -518,27 +542,19 @@ function createTokenElement(token, tokenIndex, isBold = false) {
   return btn;
 }
 
-function appendTokensIntoBlock(container, startIdx, endIdx, initialBold = false) {
+function appendTokensIntoBlock(container, startIdx, endIdx) {
   const safeStart = Math.max(0, startIdx);
   const safeEnd = Math.min(state.tokens.length, endIdx);
-  let isBold = Boolean(initialBold);
 
   for (let i = safeStart; i < safeEnd; i++) {
-    const tok = state.tokens[i];
-    if (tok === "**") {
-      isBold = !isBold;
-      continue;
-    }
-    container.appendChild(createTokenElement(tok, i, isBold));
+    const isBold = state.boldTokenIndices ? state.boldTokenIndices.has(i) : false;
+    container.appendChild(createTokenElement(state.tokens[i], i, isBold));
   }
-
-  return isBold;
 }
 
 function renderBlocksForPage(container, pageStartIdx, pageEndIdx) {
   container.textContent = "";
   const blocks = state.blocks || [];
-  let carryBold = false;
 
   for (const block of blocks) {
     if (typeof block.token_start !== "number" || typeof block.token_end !== "number") {
@@ -557,12 +573,12 @@ function renderBlocksForPage(container, pageStartIdx, pageEndIdx) {
       const tag = level <= 2 ? "h2" : "h3";
       const headingEl = document.createElement(tag);
       headingEl.className = tag === "h2" ? "chapter-heading" : "sub-heading";
-      carryBold = appendTokensIntoBlock(headingEl, sliceStart, sliceEnd, carryBold);
+      appendTokensIntoBlock(headingEl, sliceStart, sliceEnd);
       container.appendChild(headingEl);
     } else {
       const pEl = document.createElement("p");
       pEl.className = "body-paragraph";
-      carryBold = appendTokensIntoBlock(pEl, sliceStart, sliceEnd, carryBold);
+      appendTokensIntoBlock(pEl, sliceStart, sliceEnd);
       container.appendChild(pEl);
     }
   }
@@ -617,7 +633,7 @@ function renderPage(pageNumber) {
     els.readerEl.textContent = "";
     const pEl = document.createElement("p");
     pEl.className = "body-paragraph";
-    appendTokensIntoBlock(pEl, startIdx, endIdx, false);
+    appendTokensIntoBlock(pEl, startIdx, endIdx);
     els.readerEl.appendChild(pEl);
   }
 
@@ -699,9 +715,11 @@ async function openBook(bookId, { pushUrl = false, page = null } = {}) {
     return;
   }
 
-  const text = await textRes.text();
-  state.novelText = text;
-  state.tokens = tokenizeText(text);
+  const rawText = await textRes.text();
+  const { cleanText, boldTokenIndices } = parseBoldAndCleanText(rawText);
+  state.novelText = cleanText;
+  state.tokens = tokenizeText(cleanText);
+  state.boldTokenIndices = boldTokenIndices;
   state.blocks = blocks;
   state.pages = buildPages(state.tokens, TARGET_WORDS_PER_PAGE);
 
