@@ -4,7 +4,7 @@ const TARGET_WORDS_PER_PAGE = 260;
 const CATALOG_HASH = "#catalog";
 const STORAGE_BOOK_KEY = "novel_reader_selected_book_v1";
 const STORAGE_PROGRESS_KEY = "novel_reader_progress_v1";
-const CATALOG_PAGE_TITLE = "ENglish_book_Reader";
+const CATALOG_PAGE_TITLE = "English_book_Reader";
 const SPEECH_LANG = "en-US";
 const SPEECH_RATE = 0.95;
 
