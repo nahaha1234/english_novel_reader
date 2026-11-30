@@ -145,7 +145,7 @@ def build_gloss_json(
     sleep_sec: float = 0.2,
     max_chunks: int | None = None,
 ) -> None:
-    text = input_path.read_text(encoding="utf-8")
+    text = input_path.read_text(encoding="utf-8").replace("**", "")
     tokens = tokenize_text(text)
     total_tokens = len(tokens)
 
@@ -173,7 +173,7 @@ def build_gloss_json(
         ):
             continue
 
-        context_text = "".join(sub_tokens)
+        context_text = "".join(sub_tokens).replace("**", "")
         sub_glosses = call_openai_glosses(sub_tokens, context_text)
 
         for i, g in enumerate(sub_glosses):

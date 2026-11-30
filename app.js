@@ -122,6 +122,7 @@ function buildTokenContext(tokenIndex, radius = 6) {
   return state.tokens
     .slice(start, end)
     .join("")
+    .replace(/\*\*/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -486,21 +487,21 @@ function buildPages(tokens, targetWordsPerPage = TARGET_WORDS_PER_PAGE) {
   return pages;
 }
 
-function createTokenElement(token, tokenIndex) {
+function createTokenElement(token, tokenIndex, isBold = false) {
   if (/^\s+$/.test(token)) {
     return document.createTextNode(token);
   }
 
   if (!WORD_RE.test(token)) {
     const span = document.createElement("span");
-    span.className = "punct";
+    span.className = isBold ? "punct is-bold" : "punct";
     span.textContent = token;
     return span;
   }
 
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "word-token";
+  btn.className = isBold ? "word-token is-bold" : "word-token";
   btn.textContent = token;
   btn.dataset.tokenIndex = String(tokenIndex);
   btn.addEventListener("click", (e) => {
@@ -517,17 +518,27 @@ function createTokenElement(token, tokenIndex) {
   return btn;
 }
 
-function appendTokensIntoBlock(container, startIdx, endIdx) {
+function appendTokensIntoBlock(container, startIdx, endIdx, initialBold = false) {
   const safeStart = Math.max(0, startIdx);
   const safeEnd = Math.min(state.tokens.length, endIdx);
+  let isBold = Boolean(initialBold);
+
   for (let i = safeStart; i < safeEnd; i++) {
-    container.appendChild(createTokenElement(state.tokens[i], i));
+    const tok = state.tokens[i];
+    if (tok === "**") {
+      isBold = !isBold;
+      continue;
+    }
+    container.appendChild(createTokenElement(tok, i, isBold));
   }
+
+  return isBold;
 }
 
 function renderBlocksForPage(container, pageStartIdx, pageEndIdx) {
   container.textContent = "";
   const blocks = state.blocks || [];
+  let carryBold = false;
 
   for (const block of blocks) {
     if (typeof block.token_start !== "number" || typeof block.token_end !== "number") {
@@ -546,12 +557,12 @@ function renderBlocksForPage(container, pageStartIdx, pageEndIdx) {
       const tag = level <= 2 ? "h2" : "h3";
       const headingEl = document.createElement(tag);
       headingEl.className = tag === "h2" ? "chapter-heading" : "sub-heading";
-      appendTokensIntoBlock(headingEl, sliceStart, sliceEnd);
+      carryBold = appendTokensIntoBlock(headingEl, sliceStart, sliceEnd, carryBold);
       container.appendChild(headingEl);
     } else {
       const pEl = document.createElement("p");
       pEl.className = "body-paragraph";
-      appendTokensIntoBlock(pEl, sliceStart, sliceEnd);
+      carryBold = appendTokensIntoBlock(pEl, sliceStart, sliceEnd, carryBold);
       container.appendChild(pEl);
     }
   }
@@ -606,7 +617,7 @@ function renderPage(pageNumber) {
     els.readerEl.textContent = "";
     const pEl = document.createElement("p");
     pEl.className = "body-paragraph";
-    appendTokensIntoBlock(pEl, startIdx, endIdx);
+    appendTokensIntoBlock(pEl, startIdx, endIdx, false);
     els.readerEl.appendChild(pEl);
   }
 
