@@ -200,6 +200,12 @@ body {
 .body-paragraph {
   margin: 0 0 16px;
 }
+#reader,
+.body-paragraph,
+.chapter-heading,
+.sub-heading {
+  white-space: pre-line;
+}
 
 .word-token {
   position: relative;
@@ -242,4 +248,8 @@ body {
   padding: 0 16px;
   font-size: 12px;
   color: #777;
+}
+.word-token.is-bold,
+.punct.is-bold {
+  font-weight: 700;
 }
