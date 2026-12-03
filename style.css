@@ -2,18 +2,13 @@
   box-sizing: border-box;
 }
 
-html,
 body {
-  max-width: 100%;
-  overflow-x: hidden;
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
   color: #1f2328;
-  background: #f7f6f2;
+  background: #faf9f5; /* 2枚目のような少し温かみのある紙色 */
   line-height: 1.7;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .top-bar {
@@ -21,9 +16,9 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding: 10px 16px;
+  padding: 10px 18px;
   background: #ffffff;
-  border-bottom: 1px solid #e2dfd7;
+  border-bottom: 1px solid #e6e3dc;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -35,8 +30,8 @@ body {
 .page-input-wrap input {
   font: inherit;
   font-size: 14px;
-  padding: 6px 10px;
-  border: 1px solid #cfc9bc;
+  padding: 6px 12px;
+  border: 1px solid #d5d0c5;
   border-radius: 6px;
   background: #fff;
   color: #1f2328;
@@ -44,7 +39,7 @@ body {
 
 .home-btn:hover,
 .page-nav button:hover:not(:disabled) {
-  background: #f2efe9;
+  background: #f5f3ee;
 }
 
 .page-nav button:disabled {
@@ -71,11 +66,11 @@ body {
 }
 
 .page-input-wrap input {
-  width: 64px;
-  text-align: right;
+  width: 58px;
+  text-align: center; /* 2枚目のように中央揃え */
 }
 
-/* 本棚（作品一覧・設定） */
+/* 本棚（作品一覧） */
 .catalog {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
@@ -87,43 +82,6 @@ body {
 
 .catalog[hidden] {
   display: none;
-}
-
-.catalog-settings {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  background: #ffffff;
-  border: 1px solid #e2dfd7;
-  border-radius: 10px;
-}
-
-.catalog-settings-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: #1f2328;
-}
-
-.speech-toggle-btn {
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 6px 12px;
-  border: 1px solid #cfc9bc;
-  border-radius: 6px;
-  background: #f7f6f2;
-  color: #1f2328;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.speech-toggle-btn[aria-pressed="true"] {
-  border-color: #2f5d50;
-  background: #2f5d50;
-  color: #fff;
 }
 
 .shelf-card {
@@ -202,19 +160,17 @@ body {
   background: #24493f;
 }
 
-/* 本文リーダー */
+/* 本文リーダー（2枚目のように横幅を抑えて中央配置・余白をゆったり） */
 .reader {
-  max-width: 970px;
-  margin: 28px auto;
-  padding: 0 16px;
+  max-width: 740px;
+  margin: 44px auto 32px;
+  padding: 0 24px;
   background: transparent;
   border: none;
   border-radius: 0;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 19px;
-  line-height: 1.65;
-  white-space: pre-line;
-  touch-action: manipulation;
+  font-size: 20px;
+  line-height: 1.85;
 }
 
 .reader[hidden] {
@@ -226,8 +182,7 @@ body {
   font-size: 24px;
   font-weight: 700;
   line-height: 1.4;
-  margin: 28px 0 14px;
-  white-space: pre-line;
+  margin: 32px 0 18px;
 }
 
 .chapter-heading:first-child {
@@ -239,12 +194,17 @@ body {
   font-size: 20px;
   font-weight: 700;
   line-height: 1.45;
-  margin: 22px 0 10px;
-  white-space: pre-line;
+  margin: 24px 0 12px;
 }
 
 .body-paragraph {
-  margin: 0 0 16px;
+  margin: 0 0 1.45em; /* 段落ごとの余白をしっかり確保 */
+}
+
+#reader,
+.body-paragraph,
+.chapter-heading,
+.sub-heading {
   white-space: pre-line;
 }
 
@@ -253,7 +213,6 @@ body {
   display: inline-block;
   vertical-align: baseline;
   font: inherit;
-  line-height: 1.05;
   color: inherit;
   background: none;
   border: none;
@@ -261,8 +220,6 @@ body {
   margin: 0;
   cursor: pointer;
   border-radius: 3px;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .word-token:hover,
@@ -270,31 +227,31 @@ body {
   background: none;
 }
 
-.word-token.is-bold,
-.punct.is-bold {
-  font-weight: 700;
-}
-
 .word-gloss {
   position: absolute;
   left: 50%;
-  bottom: 82%;
+  bottom: 92%; /* 行間を広げた分、少し余裕を持たせて配置 */
   transform: translateX(-50%);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
   font-size: 11px;
   font-weight: 400;
-  line-height: 1.05;
-  color: #4b5563;
+  line-height: 1.1;
+  color: #6b7280;
   white-space: nowrap;
   pointer-events: none;
   margin-bottom: 0;
 }
 
 .source-note {
-  max-width: 980px;
-  margin: 24px auto 32px;
-  padding: 0 16px;
+  max-width: 740px;
+  margin: 28px auto 40px;
+  padding: 0 24px;
   font-size: 12px;
   color: #777;
+}
+
+.word-token.is-bold,
+.punct.is-bold {
+  font-weight: 700;
 }
