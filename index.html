@@ -1,41 +1,275 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-  <meta charset="UTF-8" />
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
-  />
-  <title>ENglish_book_Reader</title>
-  <link rel="stylesheet" href="./style.css" />
-</head>
-<body>
-  <header class="site-header">
-    <button id="homeBtn" type="button" class="nav-btn">本棚</button>
-    <h1 id="bookTitle" class="book-title">ENglish_book_Reader</h1>
-    <select id="bookSelect" class="book-select" aria-label="作品選択"></select>
-  </header>
+* {
+  box-sizing: border-box;
+}
 
-  <main class="main-container">
-    <section id="catalog" class="catalog-view is-active" aria-label="本棚・設定"></section>
-    <article id="reader" class="reader-view" aria-label="本文" hidden></article>
-  </main>
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
+  color: #1f2328;
+  background: #faf9f5;
+  line-height: 1.7;
+}
 
-  <nav id="pageNav" class="page-nav" aria-label="ページ送り" hidden>
-    <button id="prevPageBtn" type="button" class="page-btn">前へ</button>
-    <span class="page-status">
-      <input id="pageInput" type="number" class="page-input" min="1" value="1" aria-label="現在のページ" />
-      /
-      <span id="totalPages">1</span>
-    </span>
-    <button id="nextPageBtn" type="button" class="page-btn">次へ</button>
-  </nav>
+/* 上部ヘッダー */
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: #ffffff;
+  border-bottom: 1px solid #e6e3dc;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
 
-  <footer class="site-footer">
-    <p id="sourceNote" class="source-note"></p>
-  </footer>
+.nav-btn,
+.book-select,
+.page-btn,
+.page-input {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 12px;
+  border: 1px solid #d5d0c5;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2328;
+}
 
-  <script src="./translator.js"></script>
-  <script src="./app.js"></script>
-</body>
-</html>
+.nav-btn,
+.page-btn {
+  cursor: pointer;
+}
+
+.nav-btn:hover,
+.page-btn:hover:not(:disabled) {
+  background: #f5f3ee;
+}
+
+.page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.book-title {
+  margin: 0 auto 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* 本棚（作品一覧） */
+.catalog-view {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 18px;
+  max-width: 980px;
+  margin: 28px auto;
+  padding: 0 16px 40px;
+}
+
+.catalog-view[hidden] {
+  display: none;
+}
+
+.shelf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #e2dfd7;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.shelf-card:hover {
+  transform: translateY(-2px);
+  border-color: #b7afa0;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+}
+
+.shelf-card.is-current {
+  border-color: #2f5d50;
+}
+
+.shelf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shelf-badge {
+  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f0ede6;
+  color: #4a463f;
+}
+
+.shelf-title {
+  margin: 2px 0 0;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.shelf-author {
+  margin: 0;
+  font-size: 14px;
+  color: #555555;
+}
+
+.shelf-note {
+  margin: 0;
+  font-size: 12px;
+  color: #777777;
+  line-height: 1.5;
+}
+
+.shelf-actions {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.shelf-open-btn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border: 1px solid #2f5d50;
+  border-radius: 7px;
+  background: #2f5d50;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.shelf-open-btn:hover {
+  background: #24493f;
+}
+
+/* 本文リーダー（2枚目のように横幅を抑えて中央配置・ゆったり余白） */
+.reader-view {
+  max-width: 740px;
+  margin: 44px auto 28px;
+  padding: 0 24px;
+  background: transparent;
+  border: none;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  line-height: 1.85;
+}
+
+.reader-view[hidden] {
+  display: none;
+}
+
+.chapter-heading {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 32px 0 18px;
+}
+
+.chapter-heading:first-child {
+  margin-top: 0;
+}
+
+.sub-heading {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.45;
+  margin: 24px 0 12px;
+}
+
+.body-paragraph {
+  margin: 0 0 1.45em;
+}
+
+#reader,
+.body-paragraph,
+.chapter-heading,
+.sub-heading {
+  white-space: pre-line;
+}
+
+.word-token {
+  position: relative;
+  display: inline-block;
+  vertical-align: baseline;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.word-token:hover,
+.word-token.is-active {
+  background: none;
+}
+
+.word-gloss {
+  position: absolute;
+  left: 50%;
+  bottom: 92%;
+  transform: translateX(-50%);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: #6b7280;
+  white-space: nowrap;
+  pointer-events: none;
+  margin-bottom: 0;
+}
+
+.word-token.is-bold,
+.punct.is-bold {
+  font-weight: 700;
+}
+
+/* ページ送り（本文の下に中央配置） */
+.page-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  max-width: 740px;
+  margin: 24px auto 16px;
+  padding: 0 24px;
+}
+
+.page-nav[hidden] {
+  display: none;
+}
+
+.page-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.page-input {
+  width: 58px;
+  text-align: center;
+}
+
+/* フッター（出典メモ） */
+.source-note {
+  max-width: 740px;
+  margin: 16px auto 40px;
+  padding: 0 24px;
+  font-size: 12px;
+  color: #777777;
+  text-align: center;
+}
