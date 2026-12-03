@@ -7,16 +7,17 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
   color: #1f2328;
-  background: #faf9f5; /* 2枚目のような少し温かみのある紙色 */
+  background: #faf9f5;
   line-height: 1.7;
 }
 
-.top-bar {
+/* 上部ヘッダー */
+.site-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 10px 18px;
+  gap: 12px;
+  padding: 10px 20px;
   background: #ffffff;
   border-bottom: 1px solid #e6e3dc;
   position: sticky;
@@ -24,54 +25,43 @@ body {
   z-index: 20;
 }
 
-.home-btn,
-.page-nav button,
-.book-select-wrap select,
-.page-input-wrap input {
+.nav-btn,
+.book-select,
+.page-btn,
+.page-input {
   font: inherit;
   font-size: 14px;
   padding: 6px 12px;
   border: 1px solid #d5d0c5;
   border-radius: 6px;
-  background: #fff;
+  background: #ffffff;
   color: #1f2328;
 }
 
-.home-btn:hover,
-.page-nav button:hover:not(:disabled) {
+.nav-btn,
+.page-btn {
+  cursor: pointer;
+}
+
+.nav-btn:hover,
+.page-btn:hover:not(:disabled) {
   background: #f5f3ee;
 }
 
-.page-nav button:disabled {
+.page-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
 .book-title {
+  margin: 0 auto 0 0;
+  font-size: 16px;
   font-weight: 600;
-  font-size: 15px;
-  margin-right: auto;
-}
-
-.page-nav {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.page-input-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.page-input-wrap input {
-  width: 58px;
-  text-align: center; /* 2枚目のように中央揃え */
+  line-height: 1.3;
 }
 
 /* 本棚（作品一覧） */
-.catalog {
+.catalog-view {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 18px;
@@ -80,7 +70,7 @@ body {
   padding: 0 16px 40px;
 }
 
-.catalog[hidden] {
+.catalog-view[hidden] {
   display: none;
 }
 
@@ -129,13 +119,13 @@ body {
 .shelf-author {
   margin: 0;
   font-size: 14px;
-  color: #555;
+  color: #555555;
 }
 
 .shelf-note {
   margin: 0;
   font-size: 12px;
-  color: #777;
+  color: #777777;
   line-height: 1.5;
 }
 
@@ -152,7 +142,7 @@ body {
   border: 1px solid #2f5d50;
   border-radius: 7px;
   background: #2f5d50;
-  color: #fff;
+  color: #ffffff;
   cursor: pointer;
 }
 
@@ -160,20 +150,19 @@ body {
   background: #24493f;
 }
 
-/* 本文リーダー（2枚目のように横幅を抑えて中央配置・余白をゆったり） */
-.reader {
+/* 本文リーダー（2枚目のように横幅を抑えて中央配置・ゆったり余白） */
+.reader-view {
   max-width: 740px;
-  margin: 44px auto 32px;
+  margin: 44px auto 28px;
   padding: 0 24px;
   background: transparent;
   border: none;
-  border-radius: 0;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 20px;
   line-height: 1.85;
 }
 
-.reader[hidden] {
+.reader-view[hidden] {
   display: none;
 }
 
@@ -198,7 +187,7 @@ body {
 }
 
 .body-paragraph {
-  margin: 0 0 1.45em; /* 段落ごとの余白をしっかり確保 */
+  margin: 0 0 1.45em;
 }
 
 #reader,
@@ -230,7 +219,7 @@ body {
 .word-gloss {
   position: absolute;
   left: 50%;
-  bottom: 92%; /* 行間を広げた分、少し余裕を持たせて配置 */
+  bottom: 92%;
   transform: translateX(-50%);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
@@ -243,15 +232,44 @@ body {
   margin-bottom: 0;
 }
 
-.source-note {
-  max-width: 740px;
-  margin: 28px auto 40px;
-  padding: 0 24px;
-  font-size: 12px;
-  color: #777;
-}
-
 .word-token.is-bold,
 .punct.is-bold {
   font-weight: 700;
+}
+
+/* ページ送り（本文の下に中央配置） */
+.page-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  max-width: 740px;
+  margin: 24px auto 16px;
+  padding: 0 24px;
+}
+
+.page-nav[hidden] {
+  display: none;
+}
+
+.page-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.page-input {
+  width: 58px;
+  text-align: center;
+}
+
+/* フッター（出典メモ） */
+.source-note {
+  max-width: 740px;
+  margin: 16px auto 40px;
+  padding: 0 24px;
+  font-size: 12px;
+  color: #777777;
+  text-align: center;
 }
