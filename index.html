@@ -1,39 +1,41 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>English_book_reader</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+  />
+  <title>ENglish_book_Reader</title>
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <header class="top-bar">
-    <button id="homeBtn" type="button" class="home-btn">目次</button>
-    <div id="bookTitle" class="book-title">English_book_reader</div>
-    <label class="book-select-wrap">
-      <select id="bookSelect" aria-label="作品を選択">
-        <option value="">目次（作品一覧）</option>
-      </select>
-    </label>
-    <nav id="pageNav" class="page-nav" aria-label="Page navigation">
-      <button id="prevPageBtn" type="button">前のページ</button>
-      <label class="page-input-wrap">
-        <input id="pageInput" type="number" min="1" value="1" aria-label="ページ番号" />
-        <span>/ <span id="totalPages">1</span></span>
-      </label>
-      <button id="nextPageBtn" type="button">次のページ</button>
-    </nav>
+  <header class="site-header">
+    <button id="homeBtn" type="button" class="nav-btn">本棚</button>
+    <h1 id="bookTitle" class="book-title">ENglish_book_Reader</h1>
+    <select id="bookSelect" class="book-select" aria-label="作品選択"></select>
   </header>
 
-  <section id="catalog" class="catalog" aria-label="作品一覧"></section>
+  <main class="main-container">
+    <section id="catalog" class="catalog-view is-active" aria-label="本棚・設定"></section>
+    <article id="reader" class="reader-view" aria-label="本文" hidden></article>
+  </main>
 
-  <main id="reader" class="reader" aria-live="polite" hidden></main>
+  <nav id="pageNav" class="page-nav" aria-label="ページ送り" hidden>
+    <button id="prevPageBtn" type="button" class="page-btn">前へ</button>
+    <span class="page-status">
+      <input id="pageInput" type="number" class="page-input" min="1" value="1" aria-label="現在のページ" />
+      /
+      <span id="totalPages">1</span>
+    </span>
+    <button id="nextPageBtn" type="button" class="page-btn">次へ</button>
+  </nav>
 
-  <footer id="sourceNote" class="source-note">
-    Select a book from the catalog to start reading.
+  <footer class="site-footer">
+    <p id="sourceNote" class="source-note"></p>
   </footer>
 
-  <script src="translator.js"></script>
-  <script src="app.js"></script>
+  <script src="./translator.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

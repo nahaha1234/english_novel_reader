@@ -253,3 +253,41 @@ body {
 .punct.is-bold {
   font-weight: 700;
 }
+html,
+body,
+#reader,
+.word-token {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#reader {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#reader,
+.body-paragraph,
+.chapter-heading,
+.sub-heading {
+  white-space: pre-line;
+}
+
+.body-paragraph {
+  line-height: 2.0;
+}
+
+.word-token {
+  display: inline;
+  padding: 0 0.04em;
+  line-height: 1.25;
+  vertical-align: baseline;
+  margin: 0;
+}
+
+.word-token.is-bold,
+.punct.is-bold {
+  font-weight: 700;
+}

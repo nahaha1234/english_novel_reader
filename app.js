@@ -4,7 +4,8 @@ const TARGET_WORDS_PER_PAGE = 260;
 const CATALOG_HASH = "#catalog";
 const STORAGE_BOOK_KEY = "novel_reader_selected_book_v1";
 const STORAGE_PROGRESS_KEY = "novel_reader_progress_v1";
-const CATALOG_PAGE_TITLE = "English_book_Reader";
+const STORAGE_SPEECH_KEY = "novel_reader_speech_enabled_v1";
+const CATALOG_PAGE_TITLE = "ENglish_book_Reader";
 const SPEECH_LANG = "en-US";
 const SPEECH_RATE = 0.95;
 
@@ -25,6 +26,25 @@ const translator =
   typeof window.GlossTranslator === "function"
     ? new window.GlossTranslator()
     : null;
+
+function loadSpeechEnabled() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_SPEECH_KEY);
+    return raw === null ? true : raw === "true";
+  } catch (_) {
+    return true;
+  }
+}
+
+function saveSpeechEnabled(enabled) {
+  try {
+    window.localStorage.setItem(STORAGE_SPEECH_KEY, String(Boolean(enabled)));
+  } catch (_) {
+    // ストレージ利用不可時は無視
+  }
+}
+
+let speechEnabled = loadSpeechEnabled();
 
 /* 旧単一選択／ポップアップ管理用変数（コメントアウトで保持）
 let activeGlossBtn = null;
@@ -94,6 +114,7 @@ async function showGlossForToken(btnEl, word, tokenIndex) {
 */
 
 function speakEnglishWord(word, lang = SPEECH_LANG, rate = SPEECH_RATE) {
+  if (!speechEnabled) return;
   if (!word || typeof window === "undefined" || !("speechSynthesis" in window)) {
     return;
   }
@@ -335,7 +356,7 @@ function renderBookSelector() {
 
   const catalogOpt = document.createElement("option");
   catalogOpt.value = "";
-  catalogOpt.textContent = "本棚（作品一覧）";
+  catalogOpt.textContent = "本棚（設定・作品一覧）";
   els.bookSelect.appendChild(catalogOpt);
 
   for (const book of state.books) {
@@ -353,11 +374,47 @@ function renderBookSelector() {
   }
 }
 
+function renderSettingsBar(container) {
+  const bar = document.createElement("section");
+  bar.className = "catalog-settings";
+  bar.setAttribute("aria-label", "設定");
+
+  const label = document.createElement("span");
+  label.className = "catalog-settings-label";
+  label.textContent = "設定";
+
+  const speechBtn = document.createElement("button");
+  speechBtn.type = "button";
+  speechBtn.className = "speech-toggle-btn";
+  const syncLabel = () => {
+    speechBtn.textContent = speechEnabled ? "発音音声: ON" : "発音音声: OFF";
+    speechBtn.setAttribute("aria-pressed", String(speechEnabled));
+  };
+  syncLabel();
+
+  speechBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    speechEnabled = !speechEnabled;
+    saveSpeechEnabled(speechEnabled);
+    if (!speechEnabled && typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {}
+    }
+    syncLabel();
+  });
+
+  bar.appendChild(label);
+  bar.appendChild(speechBtn);
+  container.appendChild(bar);
+}
+
 function renderCatalog() {
   const els = getElements();
   if (!els.catalogEl) return;
 
   els.catalogEl.textContent = "";
+  renderSettingsBar(els.catalogEl);
 
   for (const book of state.books) {
     const card = document.createElement("article");
@@ -605,7 +662,7 @@ function updatePaginationUI() {
   }
 }
 
-function renderPage(pageNumber) {
+function renderPage(pageNumber, { resetScroll = true } = {}) {
   const els = getElements();
   if (!els.readerEl) return;
 
@@ -631,15 +688,31 @@ function renderPage(pageNumber) {
     renderBlocksForPage(els.readerEl, startIdx, endIdx);
   } else {
     els.readerEl.textContent = "";
-    const pEl = document.createElement("p");
-    pEl.className = "body-paragraph";
-    appendTokensIntoBlock(pEl, startIdx, endIdx);
-    els.readerEl.appendChild(pEl);
+    let paraStart = startIdx;
+
+    for (let i = startIdx; i < endIdx; i++) {
+      const tok = state.tokens[i];
+      const isDoubleNewline = /^\r?\n\s*\r?\n/.test(tok);
+      const isLast = i === endIdx - 1;
+
+      if (isDoubleNewline || isLast) {
+        const paraEnd = isDoubleNewline ? i : i + 1;
+        if (paraStart < paraEnd) {
+          const pEl = document.createElement("p");
+          pEl.className = "body-paragraph";
+          appendTokensIntoBlock(pEl, paraStart, paraEnd);
+          els.readerEl.appendChild(pEl);
+        }
+        paraStart = i + 1;
+      }
+    }
   }
 
   updatePaginationUI();
-  els.readerEl.scrollTop = 0;
-  window.scrollTo({ top: 0, behavior: "instant" });
+  if (resetScroll) {
+    els.readerEl.scrollTop = 0;
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 }
 
 async function fetchBlocksIfAvailable(book) {
@@ -725,7 +798,7 @@ async function openBook(bookId, { pushUrl = false, page = null } = {}) {
 
   const targetPage =
     typeof page === "number" && page >= 1 ? page : getSavedPageForBook(book.id);
-  renderPage(targetPage);
+  renderPage(targetPage, { resetScroll: true });
 }
 
 async function loadCatalog() {
@@ -740,6 +813,20 @@ async function loadCatalog() {
     books,
     defaultBookId: data.defaultBookId || (books[0] && books[0].id) || null,
   };
+}
+
+async function tryLockPortrait() {
+  try {
+    if (
+      typeof screen !== "undefined" &&
+      screen.orientation &&
+      typeof screen.orientation.lock === "function"
+    ) {
+      await screen.orientation.lock("portrait");
+    }
+  } catch (_) {
+    // ブラウザ制限や非全画面時は無視
+  }
 }
 
 function bindEvents() {
@@ -757,6 +844,52 @@ function bindEvents() {
   window.addEventListener("scroll", hideGlossPopup, { passive: true });
   window.addEventListener("resize", hideGlossPopup);
   */
+
+  // 単語の連続タップによる意図しない拡大を抑止
+  let lastTouchEndTime = 0;
+  document.addEventListener(
+    "touchend",
+    (e) => {
+      if (!e.target.closest(".word-token")) return;
+      const now = Date.now();
+      if (now - lastTouchEndTime <= 300) {
+        e.preventDefault();
+      }
+      lastTouchEndTime = now;
+    },
+    { passive: false }
+  );
+
+  // 画面向き変更・リサイズ時の行ズレ補正
+  let rotateTimer = null;
+  function handleOrientationShift() {
+    tryLockPortrait();
+    if (state.viewMode !== "reader" || !state.activeBook) return;
+    window.clearTimeout(rotateTimer);
+    rotateTimer = window.setTimeout(() => {
+      const maxPrevScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const prevRatio = maxPrevScroll > 0 ? window.scrollY / maxPrevScroll : 0;
+
+      renderPage(state.currentPage, { resetScroll: false });
+
+      requestAnimationFrame(() => {
+        const maxNextScroll = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+        window.scrollTo({
+          top: Math.round(maxNextScroll * prevRatio),
+          behavior: "instant",
+        });
+      });
+    }, 150);
+  }
+
+  window.addEventListener("orientationchange", handleOrientationShift);
+  window.addEventListener("resize", handleOrientationShift);
 
   if (els.homeBtn) {
     els.homeBtn.addEventListener("click", () => {
@@ -788,24 +921,24 @@ function bindEvents() {
 
   if (els.prevBtn) {
     els.prevBtn.addEventListener("click", () => {
-      renderPage(state.currentPage - 1);
+      renderPage(state.currentPage - 1, { resetScroll: true });
     });
   }
 
   if (els.nextBtn) {
     els.nextBtn.addEventListener("click", () => {
-      renderPage(state.currentPage + 1);
+      renderPage(state.currentPage + 1, { resetScroll: true });
     });
   }
 
   if (els.pageInput) {
     els.pageInput.addEventListener("change", (e) => {
-      renderPage(e.target.value);
+      renderPage(e.target.value, { resetScroll: true });
     });
     els.pageInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        renderPage(e.target.value);
+        renderPage(e.target.value, { resetScroll: true });
       }
     });
   }
@@ -833,6 +966,7 @@ function bindEvents() {
 
 async function init() {
   bindEvents();
+  tryLockPortrait();
 
   try {
     const { books, defaultBookId } = await loadCatalog();
