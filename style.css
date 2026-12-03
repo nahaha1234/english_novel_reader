@@ -2,13 +2,19 @@
   box-sizing: border-box;
 }
 
+html,
 body {
+  max-width: 100%;
+  overflow-x: hidden;
   margin: 0;
+  padding: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
   color: #1f2328;
   background: #f7f6f2;
   line-height: 1.7;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .top-bar {
@@ -70,18 +76,54 @@ body {
   text-align: right;
 }
 
-/* 本棚（作品一覧） */
+/* 本棚（作品一覧・設定） */
 .catalog {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 18px;
   max-width: 980px;
-  margin: 28px auto;
+  margin: 24px auto;
   padding: 0 16px 40px;
 }
 
 .catalog[hidden] {
   display: none;
+}
+
+.catalog-settings {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #ffffff;
+  border: 1px solid #e2dfd7;
+  border-radius: 10px;
+}
+
+.catalog-settings-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2328;
+}
+
+.speech-toggle-btn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border: 1px solid #cfc9bc;
+  border-radius: 6px;
+  background: #f7f6f2;
+  color: #1f2328;
+  cursor: pointer;
+}
+
+.speech-toggle-btn[aria-pressed="true"] {
+  border-color: #2f5d50;
+  background: #2f5d50;
+  color: #fff;
 }
 
 .shelf-card {
@@ -163,14 +205,16 @@ body {
 /* 本文リーダー */
 .reader {
   max-width: 970px;
-  margin: 28px auto;
-  padding: 0 16px;
+  margin: 24px auto;
+  padding: 0 16px 32px;
   background: transparent;
   border: none;
   border-radius: 0;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 19px;
   line-height: 1.65;
+  white-space: pre-line;
+  touch-action: manipulation;
 }
 
 .reader[hidden] {
@@ -183,6 +227,7 @@ body {
   font-weight: 700;
   line-height: 1.4;
   margin: 28px 0 14px;
+  white-space: pre-line;
 }
 
 .chapter-heading:first-child {
@@ -195,30 +240,31 @@ body {
   font-weight: 700;
   line-height: 1.45;
   margin: 22px 0 10px;
+  white-space: pre-line;
 }
 
 .body-paragraph {
   margin: 0 0 16px;
-}
-#reader,
-.body-paragraph,
-.chapter-heading,
-.sub-heading {
+  line-height: 1.65;
   white-space: pre-line;
 }
 
 .word-token {
   position: relative;
-  display: inline-block;
+  display: inline;
   vertical-align: baseline;
-  font: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1;
   color: inherit;
   background: none;
   border: none;
-  padding: 0;
+  padding: 0 0.02em;
   margin: 0;
   cursor: pointer;
   border-radius: 3px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .word-token:hover,
@@ -226,10 +272,15 @@ body {
   background: none;
 }
 
+.word-token.is-bold,
+.punct.is-bold {
+  font-weight: 700;
+}
+
 .word-gloss {
   position: absolute;
   left: 50%;
-  bottom: 82%;
+  bottom: 90%;
   transform: translateX(-50%);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
@@ -248,46 +299,4 @@ body {
   padding: 0 16px;
   font-size: 12px;
   color: #777;
-}
-.word-token.is-bold,
-.punct.is-bold {
-  font-weight: 700;
-}
-html,
-body,
-#reader,
-.word-token {
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-
-html,
-body,
-#reader {
-  max-width: 100%;
-  overflow-x: hidden;
-}
-
-#reader,
-.body-paragraph,
-.chapter-heading,
-.sub-heading {
-  white-space: pre-line;
-}
-
-.body-paragraph {
-  line-height: 2.0;
-}
-
-.word-token {
-  display: inline;
-  padding: 0 0.04em;
-  line-height: 1.25;
-  vertical-align: baseline;
-  margin: 0;
-}
-
-.word-token.is-bold,
-.punct.is-bold {
-  font-weight: 700;
 }
