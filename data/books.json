@@ -30,6 +30,16 @@
       "textUrl": "./data/animal_farm.txt",
       "glossUrl": "./data/animal_farm_ja.json",
       "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
+    },
+    {
+      "id": "the_purloined_letter",
+      "title": "The Purloined Letter",
+      "author": "Edgar Allan Poe",
+      "era": "1844年",
+      "length": "短編",
+      "textUrl": "./data/The_Purloined_Letter.txt",
+      "glossUrl": "./data/the_purloined_letter_ja.json",
+      "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
     }
   ]
 }
