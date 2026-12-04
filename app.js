@@ -5,7 +5,7 @@ const CATALOG_HASH = "#catalog";
 const STORAGE_BOOK_KEY = "novel_reader_selected_book_v1";
 const STORAGE_PROGRESS_KEY = "novel_reader_progress_v1";
 const STORAGE_SPEECH_KEY = "novel_reader_speech_enabled_v1";
-const CATALOG_PAGE_TITLE = "ENglish_book_Reader";
+const CATALOG_PAGE_TITLE = "English_Book_Reader";
 const SPEECH_LANG = "en-US";
 const SPEECH_RATE = 0.95;
 
@@ -19,7 +19,7 @@ const state = {
   toc: [],
   pages: [],
   currentPage: 1,
-  viewMode: "catalog", // "reader" | "catalog"
+  viewMode: "catalog",
 };
 
 const translator =
@@ -39,79 +39,10 @@ function loadSpeechEnabled() {
 function saveSpeechEnabled(enabled) {
   try {
     window.localStorage.setItem(STORAGE_SPEECH_KEY, String(Boolean(enabled)));
-  } catch (_) {
-    // ストレージ利用不可時は無視
-  }
+  } catch (_) {}
 }
 
 let speechEnabled = loadSpeechEnabled();
-
-/* 旧単一選択／ポップアップ管理用変数（コメントアウトで保持）
-let activeGlossBtn = null;
-let activeGlossPopup = null;
-
-function clearActiveGloss() {
-  if (activeGlossBtn) {
-    activeGlossBtn.classList.remove("is-active");
-    const glossEl = activeGlossBtn.querySelector(".word-gloss");
-    if (glossEl) {
-      glossEl.remove();
-    }
-    activeGlossBtn = null;
-  }
-}
-
-function ensureGlossPopup() {
-  if (activeGlossPopup) return activeGlossPopup;
-  const el = document.createElement("div");
-  el.className = "gloss-popup";
-  el.hidden = true;
-  document.body.appendChild(el);
-  activeGlossPopup = el;
-  return el;
-}
-
-function hideGlossPopup() {
-  if (activeGlossPopup) {
-    activeGlossPopup.hidden = true;
-  }
-}
-
-function positionPopupAboveToken(popup, btnEl) {
-  const rect = btnEl.getBoundingClientRect();
-  const margin = 8;
-  const sidePadding = 12;
-  popup.style.maxWidth = `${Math.min(320, window.innerWidth - sidePadding * 2)}px`;
-  popup.style.left = "0px";
-  popup.style.top = "0px";
-  const popupRect = popup.getBoundingClientRect();
-  const centerX = window.scrollX + rect.left + rect.width / 2;
-  let left = centerX - popupRect.width / 2;
-  left = Math.min(
-    Math.max(window.scrollX + sidePadding, left),
-    window.scrollX + window.innerWidth - popupRect.width - sidePadding
-  );
-  let top = window.scrollY + rect.top - popupRect.height - margin;
-  if (top < window.scrollY + sidePadding) {
-    top = window.scrollY + rect.bottom + margin;
-  }
-  popup.style.left = `${left}px`;
-  popup.style.top = `${top}px`;
-}
-
-async function showGlossForToken(btnEl, word, tokenIndex) {
-  if (!translator) return;
-  const popup = ensureGlossPopup();
-  popup.textContent = "読み込み中...";
-  popup.hidden = false;
-  positionPopupAboveToken(popup, btnEl);
-  await translator.loadPrebuiltGlosses();
-  const context = buildTokenContext(tokenIndex);
-  const { gloss } = await translator.translateToken({ word, context, tokenIndex });
-  popup.textContent = gloss || "（訳語なし）";
-  positionPopupAboveToken(popup, btnEl);
-}
-*/
 
 function speakEnglishWord(word, lang = SPEECH_LANG, rate = SPEECH_RATE) {
   if (!speechEnabled) return;
@@ -124,9 +55,7 @@ function speakEnglishWord(word, lang = SPEECH_LANG, rate = SPEECH_RATE) {
     utterance.lang = lang;
     utterance.rate = rate;
     window.speechSynthesis.speak(utterance);
-  } catch (_) {
-    // 音声合成が利用できない環境では無視
-  }
+  } catch (_) {}
 }
 
 function removeGlossFromToken(btnEl) {
@@ -151,7 +80,6 @@ function buildTokenContext(tokenIndex, radius = 6) {
 async function toggleGlossForToken(btnEl, word, tokenIndex) {
   if (!translator) return;
 
-  // すでに訳語が出ている単語を再クリックしたら消す（他単語の訳語はそのまま残す）
   if (btnEl.classList.contains("is-active") || btnEl.querySelector(".word-gloss")) {
     removeGlossFromToken(btnEl);
     return;
@@ -183,7 +111,6 @@ function getElements() {
   return {
     homeBtn: document.getElementById("homeBtn"),
     bookTitleEl: document.getElementById("bookTitle"),
-    bookSelect: document.getElementById("bookSelect"),
     pageNav: document.getElementById("pageNav"),
     prevBtn: document.getElementById("prevPageBtn"),
     nextBtn: document.getElementById("nextPageBtn"),
@@ -192,17 +119,6 @@ function getElements() {
     catalogEl: document.getElementById("catalog"),
     readerEl: document.getElementById("reader"),
     sourceNoteEl: document.getElementById("sourceNote"),
-    /* 旧レイアウト要素ID（コメントアウトで保持）
-    catalogView: document.getElementById("catalog-view"),
-    readerView: document.getElementById("reader-view"),
-    catalogList: document.getElementById("catalog-list"),
-    openCatalogBtn: document.getElementById("open-catalog-btn"),
-    backToReaderBtn: document.getElementById("back-to-reader-btn"),
-    prevPageHyphen: document.getElementById("prev-page"),
-    nextPageHyphen: document.getElementById("next-page"),
-    pageInputHyphen: document.getElementById("page-input"),
-    pageTotalHyphen: document.getElementById("page-total"),
-    */
   };
 }
 
@@ -240,9 +156,7 @@ function saveBookId(bookId) {
     if (bookId) {
       window.localStorage.setItem(STORAGE_BOOK_KEY, bookId);
     }
-  } catch (_) {
-    // ストレージ利用不可時は無視
-  }
+  } catch (_) {}
 }
 
 function loadSavedProgressMap() {
@@ -270,9 +184,7 @@ function savePageForBook(bookId, pageNumber) {
     const map = loadSavedProgressMap();
     map[bookId] = page;
     window.localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(map));
-  } catch (_) {
-    // ストレージ利用不可時は無視
-  }
+  } catch (_) {}
 }
 
 function resolveBookById(bookId) {
@@ -324,13 +236,6 @@ function setViewMode(mode, { updateHash = true } = {}) {
     }
   }
 
-  /* 旧ビュー切り替え時の訳語クリア処理（コメントアウトで保持）
-  if (isCatalog) {
-    clearActiveGloss();
-    hideGlossPopup();
-  }
-  */
-
   if (updateHash) {
     if (isCatalog && window.location.hash !== CATALOG_HASH) {
       window.history.pushState(
@@ -345,32 +250,6 @@ function setViewMode(mode, { updateHash = true } = {}) {
         `${window.location.pathname}${window.location.search}`
       );
     }
-  }
-}
-
-function renderBookSelector() {
-  const els = getElements();
-  if (!els.bookSelect) return;
-
-  els.bookSelect.textContent = "";
-
-  const catalogOpt = document.createElement("option");
-  catalogOpt.value = "";
-  catalogOpt.textContent = "本棚（設定・作品一覧）";
-  els.bookSelect.appendChild(catalogOpt);
-
-  for (const book of state.books) {
-    const opt = document.createElement("option");
-    opt.value = book.id;
-    opt.textContent = book.author ? `${book.title} — ${book.author}` : book.title;
-    if (state.viewMode === "reader" && state.activeBook && state.activeBook.id === book.id) {
-      opt.selected = true;
-    }
-    els.bookSelect.appendChild(opt);
-  }
-
-  if (state.viewMode === "catalog") {
-    catalogOpt.selected = true;
   }
 }
 
@@ -414,7 +293,6 @@ function renderCatalog() {
   if (!els.catalogEl) return;
 
   els.catalogEl.textContent = "";
-  renderSettingsBar(els.catalogEl);
 
   for (const book of state.books) {
     const card = document.createElement("article");
@@ -475,7 +353,6 @@ function renderCatalog() {
     const startReading = async () => {
       setViewMode("reader", { updateHash: true });
       await openBook(book.id, { pushUrl: true });
-      renderBookSelector();
     };
 
     openBtn.addEventListener("click", async (e) => {
@@ -491,6 +368,8 @@ function renderCatalog() {
     card.appendChild(actionRow);
     els.catalogEl.appendChild(card);
   }
+
+  renderSettingsBar(els.catalogEl);
 }
 
 function tokenizeText(text) {
@@ -590,12 +469,6 @@ function createTokenElement(token, tokenIndex, isBold = false) {
     toggleGlossForToken(btn, token, tokenIndex);
   });
 
-  /* 旧 attachTokenEvents 連携（コメントアウトで保持）
-  if (window.GlossTranslator && typeof window.GlossTranslator.attachTokenEvents === "function") {
-    window.GlossTranslator.attachTokenEvents(btn, token, tokenIndex);
-  }
-  */
-
   return btn;
 }
 
@@ -665,11 +538,6 @@ function updatePaginationUI() {
 function renderPage(pageNumber, { resetScroll = true } = {}) {
   const els = getElements();
   if (!els.readerEl) return;
-
-  /* ページ切り替え時に既存訳語を消していた処理（コメントアウトで保持）
-  clearActiveGloss();
-  hideGlossPopup();
-  */
 
   const totalPages = Math.max(1, state.pages.length);
   const clamped = Math.min(Math.max(1, Number(pageNumber) || 1), totalPages);
@@ -744,7 +612,6 @@ async function openBook(bookId, { pushUrl = false, page = null } = {}) {
 
   state.activeBook = book;
   saveBookId(book.id);
-  renderBookSelector();
   renderCatalog();
 
   if (els.bookTitleEl) {
@@ -824,28 +691,12 @@ async function tryLockPortrait() {
     ) {
       await screen.orientation.lock("portrait");
     }
-  } catch (_) {
-    // ブラウザ制限や非全画面時は無視
-  }
+  } catch (_) {}
 }
 
 function bindEvents() {
   const els = getElements();
 
-  /* 余白クリックやスクロールで訳語を消していた処理（コメントアウトで保持）
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".word-token")) {
-      clearActiveGloss();
-    }
-    if (!e.target.closest(".word-token") && !e.target.closest(".gloss-popup")) {
-      hideGlossPopup();
-    }
-  });
-  window.addEventListener("scroll", hideGlossPopup, { passive: true });
-  window.addEventListener("resize", hideGlossPopup);
-  */
-
-  // 単語の連続タップによる意図しない拡大を抑止
   let lastTouchEndTime = 0;
   document.addEventListener(
     "touchend",
@@ -860,7 +711,6 @@ function bindEvents() {
     { passive: false }
   );
 
-  // 画面向き変更・リサイズ時の行ズレ補正
   let rotateTimer = null;
   function handleOrientationShift() {
     tryLockPortrait();
@@ -895,27 +745,10 @@ function bindEvents() {
     els.homeBtn.addEventListener("click", () => {
       if (state.viewMode === "catalog") {
         setViewMode("reader", { updateHash: true });
-        renderBookSelector();
       } else {
         renderCatalog();
         setViewMode("catalog", { updateHash: true });
-        renderBookSelector();
       }
-    });
-  }
-
-  if (els.bookSelect) {
-    els.bookSelect.addEventListener("change", async (e) => {
-      const selectedId = e.target.value;
-      if (!selectedId) {
-        renderCatalog();
-        setViewMode("catalog", { updateHash: true });
-        renderBookSelector();
-        return;
-      }
-      setViewMode("reader", { updateHash: true });
-      await openBook(selectedId, { pushUrl: true });
-      renderBookSelector();
     });
   }
 
@@ -954,13 +787,11 @@ function bindEvents() {
     }
     const shouldBeCatalog = isCatalogHash || !urlBookId;
     setViewMode(shouldBeCatalog ? "catalog" : "reader", { updateHash: false });
-    renderBookSelector();
   });
 
   window.addEventListener("hashchange", () => {
     const isCatalogHash = window.location.hash === CATALOG_HASH;
     setViewMode(isCatalogHash ? "catalog" : "reader", { updateHash: false });
-    renderBookSelector();
   });
 }
 
@@ -991,7 +822,6 @@ async function init() {
     const startsInCatalog = !urlBookId || window.location.hash === CATALOG_HASH;
     renderCatalog();
     setViewMode(startsInCatalog ? "catalog" : "reader", { updateHash: false });
-    renderBookSelector();
   } catch (err) {
     const els = getElements();
     if (els.readerEl) {

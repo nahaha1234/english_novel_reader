@@ -159,7 +159,7 @@ body {
   border: none;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 20px;
-  line-height: 1.85;
+  line-height: 1.55;
 }
 
 .reader-view[hidden] {
@@ -209,6 +209,7 @@ body {
   margin: 0;
   cursor: pointer;
   border-radius: 3px;
+  line-height: 1.05;
 }
 
 .word-token:hover,
