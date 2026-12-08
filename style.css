@@ -337,3 +337,27 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
+.copy-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%) translateY(8px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(31, 35, 40, 0.92);
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 50;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.copy-toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
