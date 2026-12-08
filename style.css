@@ -198,7 +198,6 @@ body {
   font-family: Georgia, "Times New Roman", serif;
   font-size: 20px;
   line-height: 1.55;
-  touch-action: manipulation;
 }
 
 .reader-view[hidden] {
@@ -238,8 +237,7 @@ body {
 
 .word-token {
   position: relative;
-  display: inline-block;
-  vertical-align: baseline;
+  display: inline;
   font: inherit;
   color: inherit;
   background: none;
@@ -248,8 +246,7 @@ body {
   margin: 0;
   cursor: pointer;
   border-radius: 3px;
-  line-height: 1.05;
-  touch-action: manipulation;
+  line-height: inherit;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -272,6 +269,8 @@ body {
   white-space: nowrap;
   pointer-events: none;
   margin-bottom: 0;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .word-token.is-bold,
@@ -319,8 +318,4 @@ body {
 .punct {
   user-select: text;
   -webkit-user-select: text;
-}
-.word-gloss {
-  user-select: none;
-  -webkit-user-select: none;
 }
