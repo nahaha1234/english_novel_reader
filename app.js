@@ -500,7 +500,8 @@ function splitRangeIntoSentences(startIdx, endIdx) {
     if (!isSentenceBoundary(state.tokens, i)) continue;
 
     let sentEnd = i + 1;
-    while (sentEnd < safeEnd && SENTENCE_CLOSER_RE.test(tokens[sentEnd])) {
+    while (sentEnd < safeEnd && SENTENCE_CLOSER_RE.test(state.tokens[sentEnd])) 
+    {
       sentEnd++;
     }
 
