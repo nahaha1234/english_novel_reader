@@ -500,7 +500,7 @@ function splitRangeIntoSentences(startIdx, endIdx) {
     if (!isSentenceBoundary(state.tokens, i)) continue;
 
     let sentEnd = i + 1;
-    while (sentEnd < safeEnd && SENTENCE_CLOSER_RE.test(state.tokens[sentEnd])) {
+    while (sentEnd < safeEnd && SENTENCE_CLOSER_RE.test(tokens[sentEnd])) {
       sentEnd++;
     }
 
@@ -815,13 +815,11 @@ function bindEvents() {
     { passive: false }
   );
 
-  let longPressTimer = null;
-  let longPressTriggered = false;
-  let pressStartX = 0;
-  let pressStartY = 0;
-
-  function selectSentenceElement(sentenceEl) {
+  let suppressNextClick = false;
+  document.addEventListener("contextmenu", (e) => {
+    const sentenceEl = e.target.closest(".sentence");
     if (!sentenceEl || typeof window.getSelection !== "function") return;
+
     const selection = window.getSelection();
     if (!selection) return;
 
@@ -829,60 +827,14 @@ function bindEvents() {
     range.selectNodeContents(sentenceEl);
     selection.removeAllRanges();
     selection.addRange(range);
-  }
-
-  function clearLongPressTimer() {
-    if (longPressTimer !== null) {
-      window.clearTimeout(longPressTimer);
-      longPressTimer = null;
-    }
-  }
-
-  document.addEventListener(
-    "touchstart",
-    (e) => {
-      const sentenceEl = e.target.closest(".sentence");
-      if (!sentenceEl || !e.touches || e.touches.length !== 1) return;
-
-      longPressTriggered = false;
-      pressStartX = e.touches[0].clientX;
-      pressStartY = e.touches[0].clientY;
-      clearLongPressTimer();
-
-      longPressTimer = window.setTimeout(() => {
-        longPressTriggered = true;
-        selectSentenceElement(sentenceEl);
-      }, 480);
-    },
-    { passive: true }
-  );
-
-  document.addEventListener(
-    "touchmove",
-    (e) => {
-      if (!longPressTimer || !e.touches || e.touches.length !== 1) return;
-      const dx = Math.abs(e.touches[0].clientX - pressStartX);
-      const dy = Math.abs(e.touches[0].clientY - pressStartY);
-      if (dx > 10 || dy > 10) {
-        clearLongPressTimer();
-      }
-    },
-    { passive: true }
-  );
-
-  document.addEventListener("touchend", () => {
-    clearLongPressTimer();
-  });
-
-  document.addEventListener("touchcancel", () => {
-    clearLongPressTimer();
+    suppressNextClick = true;
   });
 
   document.addEventListener(
     "click",
     (e) => {
-      if (longPressTriggered) {
-        longPressTriggered = false;
+      if (suppressNextClick) {
+        suppressNextClick = false;
         e.preventDefault();
         e.stopPropagation();
       }
