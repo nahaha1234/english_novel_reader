@@ -274,3 +274,9 @@ body {
   color: #777777;
   text-align: center;
 }
+.sentence,
+.word-token,
+.punct {
+  user-select: text;
+  -webkit-user-select: text;
+}

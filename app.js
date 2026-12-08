@@ -1,5 +1,8 @@
 const TOKEN_RE = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*|[^\sA-Za-z0-9]+|\s+/g;
 const WORD_RE = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/;
+const SENTENCE_END_RE = /[.!?…]+$/;
+const SENTENCE_CLOSER_RE = /^["'”’)\]]+$/;
+const COMMON_ABBR_RE = /^(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc|Fig|No|Vol)\.?$/i;
 const TARGET_WORDS_PER_PAGE = 260;
 const CATALOG_HASH = "#catalog";
 const STORAGE_BOOK_KEY = "novel_reader_selected_book_v1";
@@ -447,6 +450,74 @@ function buildPages(tokens, targetWordsPerPage = TARGET_WORDS_PER_PAGE) {
   return pages;
 }
 
+function isSentenceBoundary(tokens, idx) {
+  const tok = tokens[idx];
+  if (!tok) return false;
+
+  if (/^\r?\n\s*\r?\n/.test(tok)) {
+    return true;
+  }
+
+  if (!SENTENCE_END_RE.test(tok)) {
+    return false;
+  }
+
+  let prevWord = "";
+  for (let p = idx; p >= 0; p--) {
+    if (WORD_RE.test(tokens[p])) {
+      prevWord = tokens[p];
+      break;
+    }
+    if (!SENTENCE_END_RE.test(tokens[p]) && !SENTENCE_CLOSER_RE.test(tokens[p])) {
+      break;
+    }
+  }
+  if (prevWord && COMMON_ABBR_RE.test(prevWord)) {
+    return false;
+  }
+
+  let cursor = idx + 1;
+  while (cursor < tokens.length && SENTENCE_CLOSER_RE.test(tokens[cursor])) {
+    cursor++;
+  }
+
+  if (cursor >= tokens.length) {
+    return true;
+  }
+
+  return /^\s+$/.test(tokens[cursor]);
+}
+
+function splitRangeIntoSentences(startIdx, endIdx) {
+  const ranges = [];
+  const safeStart = Math.max(0, startIdx);
+  const safeEnd = Math.min(state.tokens.length, endIdx);
+  if (safeStart >= safeEnd) return ranges;
+
+  let sentStart = safeStart;
+
+  for (let i = safeStart; i < safeEnd; i++) {
+    if (!isSentenceBoundary(state.tokens, i)) continue;
+
+    let sentEnd = i + 1;
+    while (sentEnd < safeEnd && SENTENCE_CLOSER_RE.test(state.tokens[sentEnd])) {
+      sentEnd++;
+    }
+
+    if (sentStart < sentEnd) {
+      ranges.push({ startIdx: sentStart, endIdx: sentEnd });
+      sentStart = sentEnd;
+      i = sentEnd - 1;
+    }
+  }
+
+  if (sentStart < safeEnd) {
+    ranges.push({ startIdx: sentStart, endIdx: safeEnd });
+  }
+
+  return ranges;
+}
+
 function createTokenElement(token, tokenIndex, isBold = false) {
   if (/^\s+$/.test(token)) {
     return document.createTextNode(token);
@@ -475,10 +546,43 @@ function createTokenElement(token, tokenIndex, isBold = false) {
 function appendTokensIntoBlock(container, startIdx, endIdx) {
   const safeStart = Math.max(0, startIdx);
   const safeEnd = Math.min(state.tokens.length, endIdx);
+  const sentences = splitRangeIntoSentences(safeStart, safeEnd);
 
-  for (let i = safeStart; i < safeEnd; i++) {
-    const isBold = state.boldTokenIndices ? state.boldTokenIndices.has(i) : false;
-    container.appendChild(createTokenElement(state.tokens[i], i, isBold));
+  let cursor = safeStart;
+
+  for (const sent of sentences) {
+    while (cursor < sent.startIdx) {
+      const tok = state.tokens[cursor];
+      if (/^\s+$/.test(tok)) {
+        container.appendChild(document.createTextNode(tok));
+      } else {
+        const isBold = state.boldTokenIndices ? state.boldTokenIndices.has(cursor) : false;
+        container.appendChild(createTokenElement(tok, cursor, isBold));
+      }
+      cursor++;
+    }
+
+    const sentSpan = document.createElement("span");
+    sentSpan.className = "sentence";
+
+    for (let i = sent.startIdx; i < sent.endIdx; i++) {
+      const isBold = state.boldTokenIndices ? state.boldTokenIndices.has(i) : false;
+      sentSpan.appendChild(createTokenElement(state.tokens[i], i, isBold));
+    }
+
+    container.appendChild(sentSpan);
+    cursor = sent.endIdx;
+  }
+
+  while (cursor < safeEnd) {
+    const tok = state.tokens[cursor];
+    if (/^\s+$/.test(tok)) {
+      container.appendChild(document.createTextNode(tok));
+    } else {
+      const isBold = state.boldTokenIndices ? state.boldTokenIndices.has(cursor) : false;
+      container.appendChild(createTokenElement(tok, cursor, isBold));
+    }
+    cursor++;
   }
 }
 
@@ -709,6 +813,81 @@ function bindEvents() {
       lastTouchEndTime = now;
     },
     { passive: false }
+  );
+
+  let longPressTimer = null;
+  let longPressTriggered = false;
+  let pressStartX = 0;
+  let pressStartY = 0;
+
+  function selectSentenceElement(sentenceEl) {
+    if (!sentenceEl || typeof window.getSelection !== "function") return;
+    const selection = window.getSelection();
+    if (!selection) return;
+
+    const range = document.createRange();
+    range.selectNodeContents(sentenceEl);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function clearLongPressTimer() {
+    if (longPressTimer !== null) {
+      window.clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+  }
+
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      const sentenceEl = e.target.closest(".sentence");
+      if (!sentenceEl || !e.touches || e.touches.length !== 1) return;
+
+      longPressTriggered = false;
+      pressStartX = e.touches[0].clientX;
+      pressStartY = e.touches[0].clientY;
+      clearLongPressTimer();
+
+      longPressTimer = window.setTimeout(() => {
+        longPressTriggered = true;
+        selectSentenceElement(sentenceEl);
+      }, 480);
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!longPressTimer || !e.touches || e.touches.length !== 1) return;
+      const dx = Math.abs(e.touches[0].clientX - pressStartX);
+      const dy = Math.abs(e.touches[0].clientY - pressStartY);
+      if (dx > 10 || dy > 10) {
+        clearLongPressTimer();
+      }
+    },
+    { passive: true }
+  );
+
+  document.addEventListener("touchend", () => {
+    clearLongPressTimer();
+  });
+
+  document.addEventListener("touchcancel", () => {
+    clearLongPressTimer();
+  });
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (longPressTriggered) {
+        longPressTriggered = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },
+    true
   );
 
   let rotateTimer = null;
