@@ -110,63 +110,6 @@ async function toggleGlossForToken(btnEl, word, tokenIndex) {
   glossEl.textContent = gloss || "—";
 }
 
-function extractSentenceText(sentenceEl) {
-  if (!sentenceEl) return "";
-  const clone = sentenceEl.cloneNode(true);
-  clone.querySelectorAll(".word-gloss").forEach((el) => el.remove());
-  return (clone.textContent || "").replace(/\s+/g, " ").trim();
-}
-
-async function copyTextToClipboard(text) {
-  if (!text) return false;
-  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (_) {}
-  }
-
-  try {
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    textarea.setAttribute("readonly", "");
-    textarea.style.position = "fixed";
-    textarea.style.top = "-9999px";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-    textarea.select();
-    textarea.setSelectionRange(0, textarea.value.length);
-    const ok = document.execCommand("copy");
-    textarea.remove();
-    return ok;
-  } catch (_) {
-    return false;
-  }
-}
-
-let copyToastTimer = null;
-function showCopyToast(message) {
-  let toastEl = document.getElementById("copyToast");
-  if (!toastEl) {
-    toastEl = document.createElement("div");
-    toastEl.id = "copyToast";
-    toastEl.className = "copy-toast";
-    toastEl.setAttribute("role", "status");
-    toastEl.setAttribute("aria-live", "polite");
-    document.body.appendChild(toastEl);
-  }
-
-  toastEl.textContent = message;
-  toastEl.classList.add("is-visible");
-
-  if (copyToastTimer !== null) {
-    window.clearTimeout(copyToastTimer);
-  }
-  copyToastTimer = window.setTimeout(() => {
-    toastEl.classList.remove("is-visible");
-  }, 1600);
-}
-
 function getElements() {
   return {
     homeBtn: document.getElementById("homeBtn"),
@@ -870,72 +813,6 @@ function bindEvents() {
       lastTouchEndTime = now;
     },
     { passive: false }
-  );
-
-  let longPressTimer = null;
-  let longPressTriggered = false;
-  let pressStartX = 0;
-  let pressStartY = 0;
-
-  function clearLongPressTimer() {
-    if (longPressTimer !== null) {
-      window.clearTimeout(longPressTimer);
-      longPressTimer = null;
-    }
-  }
-
-  document.addEventListener(
-    "touchstart",
-    (e) => {
-      const sentenceEl = e.target.closest(".sentence");
-      if (!sentenceEl || !e.touches || e.touches.length !== 1) return;
-
-      longPressTriggered = false;
-      pressStartX = e.touches[0].clientX;
-      pressStartY = e.touches[0].clientY;
-      clearLongPressTimer();
-
-      longPressTimer = window.setTimeout(async () => {
-        longPressTriggered = true;
-        const text = extractSentenceText(sentenceEl);
-        const copied = await copyTextToClipboard(text);
-        showCopyToast(copied ? "1文をコピーしました" : "コピーできませんでした");
-      }, 480);
-    },
-    { passive: true }
-  );
-
-  document.addEventListener(
-    "touchmove",
-    (e) => {
-      if (!longPressTimer || !e.touches || e.touches.length !== 1) return;
-      const dx = Math.abs(e.touches[0].clientX - pressStartX);
-      const dy = Math.abs(e.touches[0].clientY - pressStartY);
-      if (dx > 10 || dy > 10) {
-        clearLongPressTimer();
-      }
-    },
-    { passive: true }
-  );
-
-  document.addEventListener("touchend", () => {
-    clearLongPressTimer();
-  });
-
-  document.addEventListener("touchcancel", () => {
-    clearLongPressTimer();
-  });
-
-  document.addEventListener(
-    "click",
-    (e) => {
-      if (longPressTriggered) {
-        longPressTriggered = false;
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    },
-    true
   );
 
   let rotateTimer = null;
