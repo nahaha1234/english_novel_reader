@@ -10,60 +10,73 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
   color: #1f2328;
-  background: #faf9f5;
+  background: #f7f6f2;
   line-height: 1.7;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
-.site-header {
+.top-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 10px 20px;
+  gap: 10px;
+  padding: 10px 16px;
   background: #ffffff;
-  border-bottom: 1px solid #e6e3dc;
+  border-bottom: 1px solid #e2dfd7;
   position: sticky;
   top: 0;
   z-index: 20;
 }
 
-.nav-btn,
-.page-btn,
-.page-input {
+.home-btn,
+.page-nav button,
+.book-select-wrap select,
+.page-input-wrap input {
   font: inherit;
   font-size: 14px;
-  padding: 6px 12px;
-  border: 1px solid #d5d0c5;
+  padding: 6px 10px;
+  border: 1px solid #cfc9bc;
   border-radius: 6px;
-  background: #ffffff;
+  background: #fff;
   color: #1f2328;
 }
 
-.nav-btn,
-.page-btn {
-  cursor: pointer;
+.home-btn:hover,
+.page-nav button:hover:not(:disabled) {
+  background: #f2efe9;
 }
 
-.nav-btn:hover,
-.page-btn:hover:not(:disabled) {
-  background: #f5f3ee;
-}
-
-.page-btn:disabled {
+.page-nav button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
 .book-title {
-  margin: 0 auto 0 0;
-  font-size: 16px;
   font-weight: 600;
-  line-height: 1.3;
+  font-size: 15px;
+  margin-right: auto;
 }
 
-.catalog-view {
+.page-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.page-input-wrap input {
+  width: 64px;
+  text-align: right;
+}
+
+/* 本棚（作品一覧・設定） */
+.catalog {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 18px;
@@ -72,7 +85,7 @@ body {
   padding: 0 16px 40px;
 }
 
-.catalog-view[hidden] {
+.catalog[hidden] {
   display: none;
 }
 
@@ -110,7 +123,7 @@ body {
 .speech-toggle-btn[aria-pressed="true"] {
   border-color: #2f5d50;
   background: #2f5d50;
-  color: #ffffff;
+  color: #fff;
 }
 
 .shelf-card {
@@ -158,13 +171,13 @@ body {
 .shelf-author {
   margin: 0;
   font-size: 14px;
-  color: #555555;
+  color: #555;
 }
 
 .shelf-note {
   margin: 0;
   font-size: 12px;
-  color: #777777;
+  color: #777;
   line-height: 1.5;
 }
 
@@ -181,7 +194,7 @@ body {
   border: 1px solid #2f5d50;
   border-radius: 7px;
   background: #2f5d50;
-  color: #ffffff;
+  color: #fff;
   cursor: pointer;
 }
 
@@ -189,18 +202,22 @@ body {
   background: #24493f;
 }
 
-.reader-view {
-  max-width: 740px;
-  margin: 44px auto 28px;
-  padding: 0 24px;
+/* 本文リーダー */
+.reader {
+  max-width: 970px;
+  margin: 28px auto;
+  padding: 0 16px;
   background: transparent;
   border: none;
+  border-radius: 0;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 20px;
-  line-height: 1.55;
+  font-size: 19px;
+  line-height: 1.65;
+  white-space: pre-line;
+  touch-action: manipulation;
 }
 
-.reader-view[hidden] {
+.reader[hidden] {
   display: none;
 }
 
@@ -209,7 +226,8 @@ body {
   font-size: 24px;
   font-weight: 700;
   line-height: 1.4;
-  margin: 32px 0 18px;
+  margin: 28px 0 14px;
+  white-space: pre-line;
 }
 
 .chapter-heading:first-child {
@@ -221,24 +239,21 @@ body {
   font-size: 20px;
   font-weight: 700;
   line-height: 1.45;
-  margin: 24px 0 12px;
+  margin: 22px 0 10px;
+  white-space: pre-line;
 }
 
 .body-paragraph {
-  margin: 0 0 1.45em;
-}
-
-#reader,
-.body-paragraph,
-.chapter-heading,
-.sub-heading {
+  margin: 0 0 16px;
   white-space: pre-line;
 }
 
 .word-token {
   position: relative;
-  display: inline;
+  display: inline-block;
+  vertical-align: baseline;
   font: inherit;
+  line-height: 1.05;
   color: inherit;
   background: none;
   border: none;
@@ -246,7 +261,7 @@ body {
   margin: 0;
   cursor: pointer;
   border-radius: 3px;
-  line-height: inherit;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -255,67 +270,31 @@ body {
   background: none;
 }
 
-.word-gloss {
-  position: absolute;
-  left: 50%;
-  top: -8px;
-  transform: translateX(-50%);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
-    "Noto Sans JP", sans-serif;
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1.1;
-  color: #6b7280;
-  white-space: nowrap;
-  pointer-events: none;
-  margin-bottom: 0;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
 .word-token.is-bold,
 .punct.is-bold {
   font-weight: 700;
 }
 
-.page-nav {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  max-width: 740px;
-  margin: 24px auto 16px;
-  padding: 0 24px;
-}
-
-.page-nav[hidden] {
-  display: none;
-}
-
-.page-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-}
-
-.page-input {
-  width: 58px;
-  text-align: center;
+.word-gloss {
+  position: absolute;
+  left: 50%;
+  bottom: 82%;
+  transform: translateX(-50%);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.05;
+  color: #4b5563;
+  white-space: nowrap;
+  pointer-events: none;
+  margin-bottom: 0;
 }
 
 .source-note {
-  max-width: 740px;
-  margin: 16px auto 40px;
-  padding: 0 24px;
+  max-width: 980px;
+  margin: 24px auto 32px;
+  padding: 0 16px;
   font-size: 12px;
-  color: #777777;
-  text-align: center;
-}
-
-.sentence,
-.word-token,
-.punct {
-  user-select: text;
-  -webkit-user-select: text;
+  color: #777;
 }
