@@ -37,19 +37,84 @@ const longPressState = {
   suppressClickUntil: 0,
 };
 
+let copyToastTimerId = null;
+
 const translator =
   typeof window.GlossTranslator === "function"
     ? new window.GlossTranslator()
     : null;
 
-function selectElementText(el) {
-  if (!el || typeof window.getSelection !== "function") return;
-  const selection = window.getSelection();
-  if (!selection) return;
-  const range = document.createRange();
-  range.selectNodeContents(el);
-  selection.removeAllRanges();
-  selection.addRange(range);
+function showCopyToast(message = "コピーしました") {
+  let toastEl = document.getElementById("copyToast");
+  if (!toastEl) {
+    toastEl = document.createElement("div");
+    toastEl.id = "copyToast";
+    toastEl.className = "copy-toast";
+    toastEl.setAttribute("role", "status");
+    toastEl.setAttribute("aria-live", "polite");
+    document.body.appendChild(toastEl);
+  }
+
+  toastEl.textContent = message;
+  toastEl.classList.add("is-visible");
+
+  if (copyToastTimerId !== null) {
+    window.clearTimeout(copyToastTimerId);
+  }
+  copyToastTimerId = window.setTimeout(() => {
+    toastEl.classList.remove("is-visible");
+    copyToastTimerId = null;
+  }, 1200);
+}
+
+function extractSentenceText(sentenceEl) {
+  if (!sentenceEl) return "";
+  const clone = sentenceEl.cloneNode(true);
+  clone.querySelectorAll(".word-gloss").forEach((el) => el.remove());
+  return (clone.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+async function copyTextToClipboard(text) {
+  if (!text) return false;
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {}
+  }
+
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "-9999px";
+    textarea.style.left = "-9999px";
+    document.body.appendChild(textarea);
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+    const ok = document.execCommand("copy");
+    textarea.remove();
+    return Boolean(ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+async function copySentenceText(sentenceEl) {
+  const text = extractSentenceText(sentenceEl);
+  if (!text) return;
+
+  if (typeof window.getSelection === "function") {
+    const sel = window.getSelection();
+    if (sel && typeof sel.removeAllRanges === "function") {
+      sel.removeAllRanges();
+    }
+  }
+
+  const copied = await copyTextToClipboard(text);
+  showCopyToast(copied ? "コピーしました" : "コピーできませんでした");
 }
 
 function clearLongPressTimer() {
@@ -858,12 +923,11 @@ function bindEvents() {
       longPressState.targetSentence = sentenceEl;
 
       longPressState.timerId = window.setTimeout(() => {
-        if (!longPressState.targetSentence || !longPressState.targetSentence.isConnected) {
-          return;
-        }
+        const target = longPressState.targetSentence;
+        if (!target || !target.isConnected) return;
         longPressState.didLongPress = true;
         longPressState.suppressClickUntil = Date.now() + 600;
-        selectElementText(longPressState.targetSentence);
+        copySentenceText(target);
       }, LONG_PRESS_MS);
     },
     { passive: true }
