@@ -44,6 +44,16 @@ const translator =
     ? new window.GlossTranslator()
     : null;
 
+function clearTextSelection() {
+  if (typeof window.getSelection !== "function") return;
+  try {
+    const sel = window.getSelection();
+    if (sel && typeof sel.removeAllRanges === "function") {
+      sel.removeAllRanges();
+    }
+  } catch (_) {}
+}
+
 function showCopyToast(message = "コピーしました") {
   let toastEl = document.getElementById("copyToast");
   if (!toastEl) {
@@ -106,14 +116,9 @@ async function copySentenceText(sentenceEl) {
   const text = extractSentenceText(sentenceEl);
   if (!text) return;
 
-  if (typeof window.getSelection === "function") {
-    const sel = window.getSelection();
-    if (sel && typeof sel.removeAllRanges === "function") {
-      sel.removeAllRanges();
-    }
-  }
-
+  clearTextSelection();
   const copied = await copyTextToClipboard(text);
+  clearTextSelection();
   showCopyToast(copied ? "コピーしました" : "コピーできませんでした");
 }
 
@@ -634,6 +639,7 @@ function createTokenElement(token, tokenIndex, isBold = false) {
     e.stopPropagation();
     if (longPressState.didLongPress || Date.now() < longPressState.suppressClickUntil) {
       longPressState.didLongPress = false;
+      clearTextSelection();
       e.preventDefault();
       return;
     }
@@ -956,6 +962,10 @@ function bindEvents() {
       if (longPressState.timerId !== null) {
         clearLongPressTimer();
       }
+      if (longPressState.didLongPress) {
+        clearTextSelection();
+        window.setTimeout(clearTextSelection, 30);
+      }
       if (!e.target.closest(".word-token")) return;
       const now = Date.now();
       if (now - lastTouchEndTime <= 300) {
@@ -971,6 +981,9 @@ function bindEvents() {
     () => {
       if (longPressState.timerId !== null) {
         clearLongPressTimer();
+      }
+      if (longPressState.didLongPress) {
+        clearTextSelection();
       }
     },
     { passive: true }
