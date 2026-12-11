@@ -114,11 +114,11 @@ function getElements() {
   return {
     homeBtn: document.getElementById("homeBtn"),
     bookTitleEl: document.getElementById("bookTitle"),
-    pageNav: document.getElementById("pageNav"),
-    prevBtn: document.getElementById("prevPageBtn"),
-    nextBtn: document.getElementById("nextPageBtn"),
-    pageInput: document.getElementById("pageInput"),
-    pageTotal: document.getElementById("totalPages"),
+    pageNavs: Array.from(document.querySelectorAll(".page-nav")),
+    prevBtns: Array.from(document.querySelectorAll("[data-page-prev]")),
+    nextBtns: Array.from(document.querySelectorAll("[data-page-next]")),
+    pageInputs: Array.from(document.querySelectorAll("[data-page-input]")),
+    pageTotals: Array.from(document.querySelectorAll("[data-page-total]")),
     catalogEl: document.getElementById("catalog"),
     readerEl: document.getElementById("reader"),
     sourceNoteEl: document.getElementById("sourceNote"),
@@ -218,8 +218,8 @@ function setViewMode(mode, { updateHash = true } = {}) {
     els.readerEl.hidden = isCatalog;
     els.readerEl.classList.toggle("is-active", !isCatalog);
   }
-  if (els.pageNav) {
-    els.pageNav.hidden = isCatalog;
+  for (const nav of els.pageNavs) {
+    nav.hidden = isCatalog;
   }
   if (els.homeBtn) {
     els.homeBtn.textContent = isCatalog ? "本文へ" : "本棚";
@@ -623,19 +623,19 @@ function updatePaginationUI() {
   const totalPages = Math.max(1, state.pages.length);
   const current = Math.min(Math.max(1, state.currentPage), totalPages);
 
-  if (els.pageTotal) {
-    els.pageTotal.textContent = String(totalPages);
+  for (const totalEl of els.pageTotals) {
+    totalEl.textContent = String(totalPages);
   }
-  if (els.pageInput) {
-    els.pageInput.min = "1";
-    els.pageInput.max = String(totalPages);
-    els.pageInput.value = String(current);
+  for (const inputEl of els.pageInputs) {
+    inputEl.min = "1";
+    inputEl.max = String(totalPages);
+    inputEl.value = String(current);
   }
-  if (els.prevBtn) {
-    els.prevBtn.disabled = current <= 1;
+  for (const prevBtn of els.prevBtns) {
+    prevBtn.disabled = current <= 1;
   }
-  if (els.nextBtn) {
-    els.nextBtn.disabled = current >= totalPages;
+  for (const nextBtn of els.nextBtns) {
+    nextBtn.disabled = current >= totalPages;
   }
 }
 
@@ -856,23 +856,23 @@ function bindEvents() {
     });
   }
 
-  if (els.prevBtn) {
-    els.prevBtn.addEventListener("click", () => {
+  for (const prevBtn of els.prevBtns) {
+    prevBtn.addEventListener("click", () => {
       renderPage(state.currentPage - 1, { resetScroll: true });
     });
   }
 
-  if (els.nextBtn) {
-    els.nextBtn.addEventListener("click", () => {
+  for (const nextBtn of els.nextBtns) {
+    nextBtn.addEventListener("click", () => {
       renderPage(state.currentPage + 1, { resetScroll: true });
     });
   }
 
-  if (els.pageInput) {
-    els.pageInput.addEventListener("change", (e) => {
+  for (const pageInput of els.pageInputs) {
+    pageInput.addEventListener("change", (e) => {
       renderPage(e.target.value, { resetScroll: true });
     });
-    els.pageInput.addEventListener("keydown", (e) => {
+    pageInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
         renderPage(e.target.value, { resetScroll: true });

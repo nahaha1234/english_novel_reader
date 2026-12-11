@@ -1,6 +1,4 @@
-*,
-*::before,
-*::after {
+* {
   box-sizing: border-box;
 }
 
@@ -9,12 +7,10 @@ body {
   max-width: 100%;
   overflow-x: hidden;
   margin: 0;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
   color: #1f2328;
-  background: #f7f6f2;
+  background: #faf9f5;
   line-height: 1.7;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -24,10 +20,10 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
+  gap: 12px;
+  padding: 10px 20px;
   background: #ffffff;
-  border-bottom: 1px solid #e2dfd7;
+  border-bottom: 1px solid #e6e3dc;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -38,8 +34,8 @@ body {
 .page-input {
   font: inherit;
   font-size: 14px;
-  padding: 6px 10px;
-  border: 1px solid #cfc9bc;
+  padding: 6px 12px;
+  border: 1px solid #d5d0c5;
   border-radius: 6px;
   background: #ffffff;
   color: #1f2328;
@@ -48,12 +44,11 @@ body {
 .nav-btn,
 .page-btn {
   cursor: pointer;
-  touch-action: manipulation;
 }
 
 .nav-btn:hover,
 .page-btn:hover:not(:disabled) {
-  background: #f2efe9;
+  background: #f5f3ee;
 }
 
 .page-btn:disabled {
@@ -63,16 +58,11 @@ body {
 
 .book-title {
   margin: 0 auto 0 0;
+  font-size: 16px;
   font-weight: 600;
-  font-size: 15px;
-  line-height: 1.4;
+  line-height: 1.3;
 }
 
-.main-container {
-  min-height: 50vh;
-}
-
-/* 本棚（作品一覧・設定） */
 .catalog-view {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
@@ -199,19 +189,15 @@ body {
   background: #24493f;
 }
 
-/* 本文リーダー */
 .reader-view {
-  max-width: 970px;
-  margin: 28px auto;
-  padding: 0 16px;
+  max-width: 740px;
+  margin: 20px auto 28px;
+  padding: 0 24px;
   background: transparent;
   border: none;
-  border-radius: 0;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 19px;
-  line-height: 1.65;
-  white-space: pre-line;
-  touch-action: manipulation;
+  font-size: 20px;
+  line-height: 1.75;
 }
 
 .reader-view[hidden] {
@@ -223,8 +209,7 @@ body {
   font-size: 24px;
   font-weight: 700;
   line-height: 1.4;
-  margin: 28px 0 14px;
-  white-space: pre-line;
+  margin: 32px 0 18px;
 }
 
 .chapter-heading:first-child {
@@ -236,31 +221,32 @@ body {
   font-size: 20px;
   font-weight: 700;
   line-height: 1.45;
-  margin: 22px 0 10px;
-  white-space: pre-line;
+  margin: 24px 0 12px;
 }
 
 .body-paragraph {
-  margin: 0 0 16px;
+  margin: 0 0 1.45em;
+}
+
+#reader,
+.body-paragraph,
+.chapter-heading,
+.sub-heading {
   white-space: pre-line;
 }
 
 .word-token {
   position: relative;
-  display: inline-block;
-  vertical-align: baseline;
+  display: inline;
   font: inherit;
-  line-height: 1.05;
   color: inherit;
   background: none;
   border: none;
   padding: 0;
   margin: 0;
-  -webkit-appearance: none;
-  appearance: none;
   cursor: pointer;
   border-radius: 3px;
-  touch-action: manipulation;
+  line-height: inherit;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -269,36 +255,41 @@ body {
   background: none;
 }
 
-.word-token.is-bold,
-.punct.is-bold {
-  font-weight: 700;
-}
-
 .word-gloss {
   position: absolute;
   left: 50%;
-  bottom: 82%;
-  margin-bottom: 2px;
+  top: -15px;
   transform: translateX(-50%);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans",
     "Noto Sans JP", sans-serif;
   font-size: 11px;
   font-weight: 400;
   line-height: 1.1;
-  color: #4b5563;
+  color: #6b7280;
   white-space: nowrap;
   pointer-events: none;
+  margin-bottom: 0;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-/* ページ送り */
+.word-token.is-bold,
+.punct.is-bold {
+  font-weight: 700;
+}
+
 .page-nav {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 8px;
-  max-width: 970px;
-  margin: 24px auto;
-  padding: 0 16px;
+  align-items: center;
+  gap: 10px;
+  max-width: 740px;
+  margin: 24px auto 16px;
+  padding: 0 24px;
+}
+
+.page-nav-top {
+  margin: 18px auto 8px;
 }
 
 .page-nav[hidden] {
@@ -308,23 +299,27 @@ body {
 .page-status {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   font-size: 14px;
 }
 
 .page-input {
-  width: 64px;
-  text-align: right;
-}
-
-.site-footer {
-  max-width: 980px;
-  margin: 24px auto 32px;
-  padding: 0 16px;
+  width: 58px;
+  text-align: center;
 }
 
 .source-note {
-  margin: 0;
+  max-width: 740px;
+  margin: 16px auto 40px;
+  padding: 0 24px;
   font-size: 12px;
   color: #777777;
+  text-align: center;
+}
+
+.sentence,
+.word-token,
+.punct {
+  user-select: text;
+  -webkit-user-select: text;
 }

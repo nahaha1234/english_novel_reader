@@ -7,7 +7,7 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
   />
   <title>English_Book_Reader</title>
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=2" />
 </head>
 <body>
   <header class="site-header">
@@ -15,19 +15,45 @@
     <h1 id="bookTitle" class="book-title">English_Book_Reader</h1>
   </header>
 
+  <nav id="pageNavTop" class="page-nav page-nav-top" aria-label="ページ送り（上部）" hidden>
+    <button id="prevPageBtnTop" type="button" class="page-btn" data-page-prev>前へ</button>
+    <span class="page-status">
+      <input
+        id="pageInputTop"
+        type="number"
+        class="page-input"
+        data-page-input
+        min="1"
+        value="1"
+        aria-label="現在のページ（上部）"
+      />
+      /
+      <span id="totalPagesTop" data-page-total>1</span>
+    </span>
+    <button id="nextPageBtnTop" type="button" class="page-btn" data-page-next>次へ</button>
+  </nav>
+
   <main class="main-container">
     <article id="reader" class="reader-view" aria-label="本文" hidden></article>
     <section id="catalog" class="catalog-view is-active" aria-label="本棚・設定"></section>
   </main>
 
-  <nav id="pageNav" class="page-nav" aria-label="ページ送り" hidden>
-    <button id="prevPageBtn" type="button" class="page-btn">前へ</button>
+  <nav id="pageNav" class="page-nav" aria-label="ページ送り（下部）" hidden>
+    <button id="prevPageBtn" type="button" class="page-btn" data-page-prev>前へ</button>
     <span class="page-status">
-      <input id="pageInput" type="number" class="page-input" min="1" value="1" aria-label="現在のページ" />
+      <input
+        id="pageInput"
+        type="number"
+        class="page-input"
+        data-page-input
+        min="1"
+        value="1"
+        aria-label="現在のページ（下部）"
+      />
       /
-      <span id="totalPages">1</span>
+      <span id="totalPages" data-page-total>1</span>
     </span>
-    <button id="nextPageBtn" type="button" class="page-btn">次へ</button>
+    <button id="nextPageBtn" type="button" class="page-btn" data-page-next>次へ</button>
   </nav>
 
   <footer class="site-footer">
@@ -35,6 +61,6 @@
   </footer>
 
   <script src="./translator.js"></script>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=2"></script>
 </body>
 </html>
