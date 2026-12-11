@@ -15,6 +15,9 @@ const SPEECH_RATE = 0.95;
 const LONG_PRESS_MS = 450;
 const LONG_PRESS_MOVE_THRESHOLD = 10;
 
+const CHATGPT_WEB_BASE_URL = "https://chatgpt.com/";
+const MAX_CHATGPT_QUERY_CHARS = 1500;
+
 const state = {
   books: [],
   activeBook: null,
@@ -54,7 +57,7 @@ function clearTextSelection() {
   } catch (_) {}
 }
 
-function showCopyToast(message = "コピーしました") {
+function ensureToastElement() {
   let toastEl = document.getElementById("copyToast");
   if (!toastEl) {
     toastEl = document.createElement("div");
@@ -64,7 +67,11 @@ function showCopyToast(message = "コピーしました") {
     toastEl.setAttribute("aria-live", "polite");
     document.body.appendChild(toastEl);
   }
+  return toastEl;
+}
 
+function showCopyToast(message = "コピーしました") {
+  const toastEl = ensureToastElement();
   toastEl.textContent = message;
   toastEl.classList.add("is-visible");
 
@@ -75,6 +82,50 @@ function showCopyToast(message = "コピーしました") {
     toastEl.classList.remove("is-visible");
     copyToastTimerId = null;
   }, 1200);
+}
+
+function showCopyToastWithLink(message, url, linkLabel = "ChatGPTで開く") {
+  const toastEl = ensureToastElement();
+  toastEl.textContent = "";
+
+  const msgSpan = document.createElement("span");
+  msgSpan.textContent = message;
+  toastEl.appendChild(msgSpan);
+
+  if (url) {
+    const linkEl = document.createElement("a");
+    linkEl.href = url;
+    linkEl.target = "_blank";
+    linkEl.rel = "noopener noreferrer";
+    linkEl.textContent = linkLabel;
+    linkEl.style.color = "#93c5fd";
+    linkEl.style.marginLeft = "10px";
+    linkEl.style.textDecoration = "underline";
+    linkEl.style.pointerEvents = "auto";
+    toastEl.appendChild(linkEl);
+  }
+
+  toastEl.classList.add("is-visible");
+
+  if (copyToastTimerId !== null) {
+    window.clearTimeout(copyToastTimerId);
+  }
+  copyToastTimerId = window.setTimeout(() => {
+    toastEl.classList.remove("is-visible");
+    copyToastTimerId = null;
+  }, url ? 3500 : 1200);
+}
+
+function buildExplainPrompt(sentenceText) {
+  return `次の英文を文脈に合わせて分かりやすく解説してください。単語の意味・文法構造・自然な日本語訳をお願いします。\n\n${sentenceText}`;
+}
+
+function buildChatGPTUrl(sentenceText) {
+  const prompt = buildExplainPrompt(sentenceText);
+  if (prompt.length > MAX_CHATGPT_QUERY_CHARS) {
+    return null;
+  }
+  return `${CHATGPT_WEB_BASE_URL}?q=${encodeURIComponent(prompt)}`;
 }
 
 function extractSentenceText(sentenceEl) {
@@ -112,14 +163,39 @@ async function copyTextToClipboard(text) {
   }
 }
 
-async function copySentenceText(sentenceEl) {
+async function handleLongPressSentence(sentenceEl) {
   const text = extractSentenceText(sentenceEl);
   if (!text) return;
 
   clearTextSelection();
   const copied = await copyTextToClipboard(text);
   clearTextSelection();
-  showCopyToast(copied ? "コピーしました" : "コピーできませんでした");
+
+  const chatUrl = buildChatGPTUrl(text);
+  let opened = false;
+
+  if (chatUrl) {
+    try {
+      const win = window.open(chatUrl, "_blank", "noopener,noreferrer");
+      opened = Boolean(win);
+    } catch (_) {
+      opened = false;
+    }
+  }
+
+  if (opened) {
+    showCopyToast("コピーしてChatGPTを開きました");
+  } else if (chatUrl) {
+    showCopyToastWithLink(
+      copied ? "コピーしました" : "コピーできませんでした",
+      chatUrl,
+      "ChatGPTで開く"
+    );
+  } else {
+    showCopyToast(
+      copied ? "文が長いためコピーしました" : "コピーできませんでした"
+    );
+  }
 }
 
 function clearLongPressTimer() {
@@ -933,7 +1009,7 @@ function bindEvents() {
         if (!target || !target.isConnected) return;
         longPressState.didLongPress = true;
         longPressState.suppressClickUntil = Date.now() + 600;
-        copySentenceText(target);
+        handleLongPressSentence(target);
       }, LONG_PRESS_MS);
     },
     { passive: true }
