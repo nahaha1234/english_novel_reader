@@ -12,6 +12,9 @@ const CATALOG_PAGE_TITLE = "English_Book_Reader";
 const SPEECH_LANG = "en-US";
 const SPEECH_RATE = 0.95;
 
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_THRESHOLD = 10;
+
 const state = {
   books: [],
   activeBook: null,
@@ -25,10 +28,37 @@ const state = {
   viewMode: "catalog",
 };
 
+const longPressState = {
+  timerId: null,
+  startX: 0,
+  startY: 0,
+  targetSentence: null,
+  didLongPress: false,
+  suppressClickUntil: 0,
+};
+
 const translator =
   typeof window.GlossTranslator === "function"
     ? new window.GlossTranslator()
     : null;
+
+function selectElementText(el) {
+  if (!el || typeof window.getSelection !== "function") return;
+  const selection = window.getSelection();
+  if (!selection) return;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function clearLongPressTimer() {
+  if (longPressState.timerId !== null) {
+    window.clearTimeout(longPressState.timerId);
+    longPressState.timerId = null;
+  }
+  longPressState.targetSentence = null;
+}
 
 function loadSpeechEnabled() {
   try {
@@ -537,6 +567,11 @@ function createTokenElement(token, tokenIndex, isBold = false) {
   btn.dataset.tokenIndex = String(tokenIndex);
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
+    if (longPressState.didLongPress || Date.now() < longPressState.suppressClickUntil) {
+      longPressState.didLongPress = false;
+      e.preventDefault();
+      return;
+    }
     toggleGlossForToken(btn, token, tokenIndex);
   });
 
@@ -801,10 +836,62 @@ async function tryLockPortrait() {
 function bindEvents() {
   const els = getElements();
 
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      if (state.viewMode !== "reader") return;
+      if (!e.touches || e.touches.length !== 1) {
+        clearLongPressTimer();
+        return;
+      }
+      const sentenceEl = e.target.closest(".sentence");
+      if (!sentenceEl) {
+        clearLongPressTimer();
+        return;
+      }
+
+      const touch = e.touches[0];
+      clearLongPressTimer();
+      longPressState.didLongPress = false;
+      longPressState.startX = touch.clientX;
+      longPressState.startY = touch.clientY;
+      longPressState.targetSentence = sentenceEl;
+
+      longPressState.timerId = window.setTimeout(() => {
+        if (!longPressState.targetSentence || !longPressState.targetSentence.isConnected) {
+          return;
+        }
+        longPressState.didLongPress = true;
+        longPressState.suppressClickUntil = Date.now() + 600;
+        selectElementText(longPressState.targetSentence);
+      }, LONG_PRESS_MS);
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (longPressState.timerId === null || !e.touches || e.touches.length !== 1) {
+        return;
+      }
+      const touch = e.touches[0];
+      const dx = Math.abs(touch.clientX - longPressState.startX);
+      const dy = Math.abs(touch.clientY - longPressState.startY);
+      if (dx > LONG_PRESS_MOVE_THRESHOLD || dy > LONG_PRESS_MOVE_THRESHOLD) {
+        clearLongPressTimer();
+      }
+    },
+    { passive: true }
+  );
+
   let lastTouchEndTime = 0;
   document.addEventListener(
     "touchend",
     (e) => {
+      if (longPressState.timerId !== null) {
+        clearLongPressTimer();
+      }
       if (!e.target.closest(".word-token")) return;
       const now = Date.now();
       if (now - lastTouchEndTime <= 300) {
@@ -813,6 +900,16 @@ function bindEvents() {
       lastTouchEndTime = now;
     },
     { passive: false }
+  );
+
+  document.addEventListener(
+    "touchcancel",
+    () => {
+      if (longPressState.timerId !== null) {
+        clearLongPressTimer();
+      }
+    },
+    { passive: true }
   );
 
   let rotateTimer = null;
