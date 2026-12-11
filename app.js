@@ -167,8 +167,10 @@ async function handleLongPressSentence(sentenceEl) {
   const text = extractSentenceText(sentenceEl);
   if (!text) return;
 
+  const promptText = buildExplainPrompt(text);
+
   clearTextSelection();
-  const copied = await copyTextToClipboard(text);
+  const copied = await copyTextToClipboard(promptText);
   clearTextSelection();
 
   const chatUrl = buildChatGPTUrl(text);
@@ -184,16 +186,16 @@ async function handleLongPressSentence(sentenceEl) {
   }
 
   if (opened) {
-    showCopyToast("コピーしてChatGPTを開きました");
+    showCopyToast("プロンプト付きでコピーしてChatGPTを開きました");
   } else if (chatUrl) {
     showCopyToastWithLink(
-      copied ? "コピーしました" : "コピーできませんでした",
+      copied ? "プロンプト付きでコピーしました" : "コピーできませんでした",
       chatUrl,
       "ChatGPTで開く"
     );
   } else {
     showCopyToast(
-      copied ? "文が長いためコピーしました" : "コピーできませんでした"
+      copied ? "プロンプト付きでコピーしました" : "コピーできませんでした"
     );
   }
 }
