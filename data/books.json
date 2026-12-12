@@ -40,6 +40,16 @@
       "textUrl": "./data/The_Purloined_Letter.txt",
       "glossUrl": "./data/the_purloined_letter_ja.json",
       "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
+    },
+    {
+      "id": "alice_in_wonderland",
+      "title": "Alice's Adventures in Wonderland",
+      "author": "Lewis Carroll",
+      "era": "1865年（ヴィクトリア朝）",
+      "length": "中編（約2.6万語）",
+      "textUrl": "./data/Alice's_Adventures_in_Wonderland.txt",
+      "glossUrl": "./data/Alice's_Adeventures_in_Wonderland_ja.json",
+      "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
     }
   ]
 }
