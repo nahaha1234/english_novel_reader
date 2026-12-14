@@ -19,7 +19,7 @@
       "length": "中編（約2.8万語）",
       "textUrl": "./data/christmas_carol.txt",
       "glossUrl": "./data/christmas_carol_ja.json",
-      "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
+      "sourceNote": "The traditional British Christmas story. You will love this novel."
     },
     {
       "id": "animal_farm",
@@ -29,7 +29,7 @@
       "length": "中編（約3.0万語）",
       "textUrl": "./data/animal_farm.txt",
       "glossUrl": "./data/animal_farm_ja.json",
-      "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
+      "sourceNote": "Dystopia animal fable."
     },
     {
       "id": "the_purloined_letter",
@@ -39,7 +39,7 @@
       "length": "短編",
       "textUrl": "./data/The_Purloined_Letter.txt",
       "glossUrl": "./data/the_purloined_letter_ja.json",
-      "sourceNote": "Text from Project Gutenberg (Public Domain). Glosses pre-generated."
+      "sourceNote": "This is not only about mystery novel but about innocense"
     },
     {
       "id": "alice_in_wonderland",
